@@ -4,16 +4,17 @@ from dotenv import load_dotenv
 from agent import LangChainAgent
 import time
 import json
+import traceback
 
 load_dotenv()
 
 st.set_page_config(
-    page_title="AI Assistant",
+    page_title="AI Assistant with Tools",
     page_icon="🤖",
     layout="wide"
 )
 
-# Enhanced CSS
+# Enhanced CSS (keeping your original styling)
 st.markdown("""
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap');
@@ -88,6 +89,16 @@ st.markdown("""
         margin: 10px 0;
         color: #856404;
     }
+    
+    .llm-info {
+        background: #e8f5e8;
+        border-left: 4px solid #4caf50;
+        padding: 10px;
+        margin: 10px 0;
+        border-radius: 4px;
+        color: #232526;
+    }
+    
     .stButton>button {
         background: linear-gradient(90deg, #232526, #414345);
         color: #fff;
@@ -107,14 +118,34 @@ st.markdown("""
 
 def initialize_session_state():
     """Initialize session state variables"""
-    if "messages" not in st.session_state:
-        st.session_state.messages = []
-    if "agent" not in st.session_state:
-        st.session_state.agent = None
-    if "agent_initialized" not in st.session_state:
-        st.session_state.agent_initialized = False
+    # Initialize chat histories for each LLM if not exists
+    if "chat_histories" not in st.session_state:
+        st.session_state.chat_histories = {
+            "openai": [],
+            "claude": [],
+            "gemini": []
+        }
+    
+    # Initialize agents cache
+    if "agents" not in st.session_state:
+        st.session_state.agents = {}
+    
+    if "current_llm" not in st.session_state:
+        st.session_state.current_llm = None
+    
     if "chat_stopped" not in st.session_state:
         st.session_state.chat_stopped = False
+
+def get_current_messages():
+    """Get messages for the current LLM"""
+    if st.session_state.current_llm:
+        return st.session_state.chat_histories[st.session_state.current_llm]
+    return []
+
+def set_current_messages(messages):
+    """Set messages for the current LLM"""
+    if st.session_state.current_llm:
+        st.session_state.chat_histories[st.session_state.current_llm] = messages
 
 def create_agent(llm_type, api_key, model_name):
     """Create and return the agent for the selected LLM"""
@@ -122,14 +153,26 @@ def create_agent(llm_type, api_key, model_name):
         st.error(f"❌ Please set {llm_type.upper()}_API_KEY environment variable")
         st.info(f"Add your {llm_type.upper()} API key to the .env file: {llm_type.upper()}_API_KEY=your_key_here")
         return None
+    
+    if not model_name:
+        st.error(f"❌ Please set {llm_type.upper()}_MODEL environment variable")
+        st.info(f"Add your {llm_type.upper()} model to the .env file: {llm_type.upper()}_MODEL=model_name")
+        return None
+    
     try:
-        with st.spinner(f"🔧 Initializing {llm_type.upper()} AI Agent..."):
+        with st.spinner(f"🔧 Initializing {llm_type.upper()} AI Agent with {model_name}..."):
             agent = LangChainAgent(llm_type, api_key, model_name)
-            st.success(f"✅ {llm_type.upper()} Agent initialized successfully!")
+            # Load existing chat history for this LLM
+            existing_messages = st.session_state.chat_histories.get(llm_type, [])
+            if existing_messages:
+                agent.load_memory(existing_messages)
+            st.success(f"✅ {llm_type.upper()} Agent ({model_name}) initialized successfully!")
             return agent
     except Exception as e:
         st.error(f"❌ Error creating agent: {str(e)}")
         st.info("Please check your API key, model name, and internet connection.")
+        with st.expander("🔍 Show detailed error"):
+            st.code(traceback.format_exc())
         return None
 
 def main():
@@ -141,21 +184,48 @@ def main():
     
     # Sidebar with tools info and controls
     with st.sidebar:
-        st.header("🛠️ Available Tools")
+        st.header("🤖 Model Selection")
         
         # LLM selection
-        llm_options = {"Gemini": "gemini", "OpenAI": "openai", "Claude": "claude"}
-        selected_llm_label = st.selectbox("Choose LLM", list(llm_options.keys()), key="llm_select")
+        llm_options = {
+            "🧠 OpenAI GPT": "openai",
+            "🎭 Claude": "claude", 
+            "💎 Google Gemini": "gemini"
+        }
+        
+        selected_llm_label = st.selectbox(
+            "Choose Your AI Model", 
+            list(llm_options.keys()), 
+            key="llm_select"
+        )
         selected_llm = llm_options[selected_llm_label]
         
         # Read API key and model name from env
         api_key = os.getenv(f"{selected_llm.upper()}_API_KEY")
         model_name = os.getenv(f"{selected_llm.upper()}_MODEL")
         
+        # Display current model info
+        if api_key and model_name:
+            st.markdown(f'<div class="llm-info"><strong>Current Model:</strong> {model_name}<br><strong>Status:</strong> {"🟢 Ready" if api_key else "🔴 No API Key"}</div>', 
+                       unsafe_allow_html=True)
+        
+        # Display chat history status
+        current_chat_count = len(st.session_state.chat_histories.get(selected_llm, []))
+        st.info(f"📝 Current chat has {current_chat_count} messages")
+        
+        # If LLM selection changed
+        if st.session_state.current_llm != selected_llm:
+            st.session_state.current_llm = selected_llm
+            st.session_state.chat_stopped = False
+            st.rerun()
+        
+        st.markdown("---")
+        st.header("🛠️ Available Tools")
+        
         tools_info = [
-            ("🔍 Web Search", "Find current information and news"),
-            ("🧮 Calculator", "Perform mathematical calculations"),
-            ("🌤️ Weather", "Get weather information"),
+            ("🔍 Web Search", "Find current information and news using DuckDuckGo"),
+            ("🧮 Calculator", "Perform mathematical calculations safely"),
+            ("🌤️ Weather", "Get weather information for any location"),
             ("🕒 Current Time", "Get current date and time")
         ]
         
@@ -166,82 +236,118 @@ def main():
         st.markdown("---")
         
         # Agent status
-        if st.session_state.agent_initialized:
+        agent_ready = selected_llm in st.session_state.agents and st.session_state.agents[selected_llm] is not None
+        if agent_ready:
             st.success("🟢 Agent Ready")
         else:
             st.warning("🟡 Agent Not Initialized")
         
         # Controls
-        col1, col2, col3 = st.columns(3)
+        st.subheader("🎛️ Controls")
+        col1, col2 = st.columns(2)
         with col1:
-            if st.button("🔄 Restart Agent"):
-                st.session_state.agent = None
-                st.session_state.agent_initialized = False
+            if st.button("🔄 Restart Agent", use_container_width=True):
+                if selected_llm in st.session_state.agents:
+                    del st.session_state.agents[selected_llm]
                 st.session_state.chat_stopped = False
                 st.rerun()
-        with col2:
-            if st.button("🗑️ Clear Chat"):
-                st.session_state.messages = []
-                if st.session_state.agent:
-                    st.session_state.agent.memory.clear()
-                st.rerun()
-        with col3:
-            if st.button("⏹️ Stop Chat"):
+            
+            if st.button("⏹️ Stop Chat", use_container_width=True):
                 st.session_state.chat_stopped = True
                 st.info("Chat stopped. Restart agent to continue.")
         
-        # Export chat button
-        if st.button("💾 Export Chat"):
-            json_str = json.dumps(st.session_state.messages, indent=2, ensure_ascii=False)
-            st.download_button(
-                label="Download Chat as JSON",
-                data=json_str,
-                file_name="chat_trail.json",
-                mime="application/json"
-            )
+        with col2:
+            if st.button("🗑️ Clear Current Chat", use_container_width=True):
+                st.session_state.chat_histories[selected_llm] = []
+                if selected_llm in st.session_state.agents and st.session_state.agents[selected_llm]:
+                    st.session_state.agents[selected_llm].clear_memory()
+                st.rerun()
+            
+            # Export chat button
+            if st.button("💾 Export Chat", use_container_width=True):
+                current_messages = get_current_messages()
+                if current_messages:
+                    export_data = {
+                        "llm": selected_llm,
+                        "model": model_name,
+                        "timestamp": time.strftime('%Y-%m-%d %H:%M:%S'),
+                        "messages": current_messages
+                    }
+                    json_str = json.dumps(export_data, indent=2, ensure_ascii=False)
+                    st.download_button(
+                        label="📥 Download JSON",
+                        data=json_str,
+                        file_name=f"chat_{selected_llm}_{time.strftime('%Y%m%d_%H%M%S')}.json",
+                        mime="application/json",
+                        use_container_width=True
+                    )
+                else:
+                    st.info("No chat history to export")
+        
+        # Clear all chats button
+        if st.button("🗑️ Clear All Chat Histories", use_container_width=True, type="secondary"):
+            st.session_state.chat_histories = {
+                "openai": [],
+                "claude": [],
+                "gemini": []
+            }
+            st.session_state.agents = {}
+            st.success("All chat histories cleared!")
+            st.rerun()
         
         # Usage tips
         st.markdown("---")
         st.markdown("### 💡 Usage Tips")
         st.markdown("""
-        - Ask me to search for current information
-        - Request calculations or math problems
-        - Ask about the weather in any city
-        - Request the current time
-        - I can combine multiple tools to answer complex questions!
+        - **Search**: "What's the latest news about AI?"
+        - **Calculate**: "What's 15% of 250?"
+        - **Weather**: "What's the weather in Tokyo?"
+        - **Time**: "What time is it now?"
+        - **Complex**: "Search for Bitcoin price and calculate 10% of it"
         """)
+        
+        # Chat history summary
+        with st.expander("📊 Chat History Summary"):
+            for llm, messages in st.session_state.chat_histories.items():
+                llm_label = next((k for k, v in llm_options.items() if v == llm), llm)
+                st.markdown(f"**{llm_label}**: {len(messages)} messages")
     
-    # Initialize agent if needed or if LLM selection changed
-    if (not st.session_state.agent_initialized or
-        'llm_type' not in st.session_state or
-        st.session_state.llm_type != selected_llm):
-        st.session_state.agent = create_agent(selected_llm, api_key, model_name)
-        if st.session_state.agent:
-            st.session_state.agent_initialized = True
-            st.session_state.llm_type = selected_llm
+    # Initialize or get agent for current LLM
+    if selected_llm not in st.session_state.agents and not st.session_state.chat_stopped:
+        agent = create_agent(selected_llm, api_key, model_name)
+        if agent:
+            st.session_state.agents[selected_llm] = agent
             st.rerun()
-        else:
-            return
+    
+    # Main chat interface
+    if selected_llm not in st.session_state.agents or st.session_state.agents[selected_llm] is None:
+        if not st.session_state.chat_stopped:
+            st.warning("⚠️ Please configure your API keys and restart the agent to begin chatting.")
+        return
+    
+    # Get current messages
+    current_messages = get_current_messages()
     
     # Welcome message
-    if not st.session_state.messages:
-        welcome_msg = """
-        👋 Hello! I'm your AI assistant with access to various tools. 
+    if not current_messages:
+        welcome_msg = f"""
+        👋 Hello! I'm your AI assistant powered by **{selected_llm.upper()}** with access to various tools.
         
         I can help you with:
-        - 🔍 Searching for current information
-        - 🧮 Performing calculations
-        - 🌤️ Getting weather updates
-        - 🕒 Providing current time
+        - 🔍 **Web Search**: Current information and news
+        - 🧮 **Calculations**: Mathematical problems
+        - 🌤️ **Weather**: Current conditions anywhere
+        - 🕒 **Time**: Current date and time
         
-        Just ask me anything!
+        Just ask me anything! I can even combine multiple tools to answer complex questions.
         """
-        st.session_state.messages.append({"role": "assistant", "content": welcome_msg})
+        current_messages.append({"role": "assistant", "content": welcome_msg})
+        set_current_messages(current_messages)
     
     # Chat messages container
     messages_container = st.container()
     with messages_container:
-        for msg in st.session_state.messages:
+        for i, msg in enumerate(current_messages):
             if msg["role"] == "user":
                 st.markdown(f'<div class="user-msg">{msg["content"]}</div>', 
                            unsafe_allow_html=True)
@@ -253,23 +359,51 @@ def main():
     if st.session_state.chat_stopped:
         st.info("⏹️ Chat has been stopped. Please restart the agent to continue.")
     else:
-        if prompt := st.chat_input("Ask me anything... (e.g., 'What's 25 * 36?' or 'Search for latest AI news')"):
+        # Example prompts
+        st.markdown("### 🚀 Quick Examples")
+        col1, col2, col3, col4 = st.columns(4)
+        
+        example_prompts = [
+            "What's 25 * 36?",
+            "Latest AI news",
+            "Weather in Paris",
+            "Current time"
+        ]
+        
+        for i, (col, prompt) in enumerate(zip([col1, col2, col3, col4], example_prompts)):
+            with col:
+                if st.button(prompt, key=f"example_{i}", use_container_width=True):
+                    # Set the prompt in session state to be processed
+                    st.session_state.pending_prompt = prompt
+                    st.rerun()
+        
+        # Handle pending prompt from example buttons
+        if hasattr(st.session_state, 'pending_prompt'):
+            prompt = st.session_state.pending_prompt
+            del st.session_state.pending_prompt
+        else:
+            prompt = st.chat_input("Ask me anything... 💬", key="main_input")
+        
+        if prompt:
             # Add user message
-            st.session_state.messages.append({"role": "user", "content": prompt})
+            current_messages.append({"role": "user", "content": prompt})
+            set_current_messages(current_messages)
             
             # Show user message immediately
             with messages_container:
-                st.markdown(f'<div class="user-msg">{prompt}</div>', 
-                           unsafe_allow_html=True)
+                st.markdown(f'<div class="user-msg">{prompt}</div>', unsafe_allow_html=True)
             
-            # Get agent response
-            with st.spinner("🤔 Processing your request..."):
+            # Process with agent
+            with st.spinner(f"🤔 {selected_llm.upper()} is thinking..."):
                 try:
-                    response = st.session_state.agent.chat(prompt)
-                    st.session_state.messages.append({"role": "assistant", "content": response})
+                    response = st.session_state.agents[selected_llm].chat(prompt)
+                    current_messages.append({"role": "assistant", "content": response})
+                    set_current_messages(current_messages)
                 except Exception as e:
                     error_response = f"I apologize, but I encountered an error: {str(e)}"
-                    st.session_state.messages.append({"role": "assistant", "content": error_response})
+                    current_messages.append({"role": "assistant", "content": error_response})
+                    set_current_messages(current_messages)
+                    st.error("An error occurred while processing your request.")
             
             st.rerun()
 
