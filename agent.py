@@ -1,5 +1,5 @@
 import os
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Tuple
 from langchain.agents import AgentExecutor, create_tool_calling_agent
 from langchain.memory import ConversationBufferMemory
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
@@ -10,11 +10,13 @@ from langchain.tools import Tool
 from datetime import datetime
 import math
 import re
+import json
 
 # LLM imports
 from langchain_openai import ChatOpenAI
 from langchain_anthropic import ChatAnthropic
 from langchain_google_genai import ChatGoogleGenerativeAI
+
 
 class CalculatorTool:
     """Safe calculator tool for mathematical operations"""
@@ -34,6 +36,7 @@ class CalculatorTool:
             return f"Result: {result}"
         except Exception as e:
             return f"Error in calculation: {str(e)}"
+
 
 class WeatherTool:
     """Weather information tool"""
@@ -57,6 +60,7 @@ class WeatherTool:
             conditions = ["Sunny", "Partly Cloudy", "Cloudy", "Clear"]
             return f"Weather in {location}: {random.choice(conditions)}, {random.choice(temps)}°C"
 
+
 class TimeTool:
     """Current time and date tool"""
     
@@ -65,6 +69,7 @@ class TimeTool:
         """Get current date and time"""
         now = datetime.now()
         return f"Current date and time: {now.strftime('%Y-%m-%d %H:%M:%S')}"
+
 
 class LangChainAgent:
     """Main agent class that handles different LLMs and tools"""
@@ -173,6 +178,10 @@ class LangChainAgent:
         Always use the appropriate tools when needed to provide accurate and up-to-date information.
         Be conversational and helpful. If you use a tool, explain what you're doing and interpret the results for the user.
         
+        IMPORTANT: When presenting mathematical results or numbers, use plain text formatting only. 
+        Do not use LaTeX formatting like \\(...\\) or $...$ - just write numbers and equations in plain text.
+        For example, write "25 × 36 = 900" instead of "\\(25 \\times 36 = 900\\)".
+        
         When using tools:
         - For calculations, use the calculator tool
         - For current information or news, use the web_search tool
@@ -191,7 +200,7 @@ class LangChainAgent:
         # Create agent
         agent = create_tool_calling_agent(self.llm, self.tools, prompt)
         
-        # Create agent executor
+        # Create agent executor with intermediate steps enabled
         agent_executor = AgentExecutor(
             agent=agent,
             tools=self.tools,
@@ -199,58 +208,153 @@ class LangChainAgent:
             verbose=True,
             handle_parsing_errors=True,
             max_iterations=3,
-            return_intermediate_steps=False
+            return_intermediate_steps=True  # Enable to capture tool usage
         )
         
         return agent_executor
     
+    def _clean_latex_formatting(self, text: str) -> str:
+        """Remove LaTeX formatting from text"""
+        # Remove inline math delimiters \(...\)
+        text = re.sub(r'\\\((.*?)\\\)', r'\1', text)
+        
+        # Remove display math delimiters \[...\]
+        text = re.sub(r'\\\[(.*?)\\\]', r'\1', text)
+        
+        # Remove $ delimiters
+        text = re.sub(r'\$([^\$]*)\$', r'\1', text)
+        
+        # Replace common LaTeX commands
+        latex_replacements = {
+            r'\\times': '×',
+            r'\\cdot': '·',
+            r'\\div': '÷',
+            r'\\pm': '±',
+            r'\\approx': '≈',
+            r'\\neq': '≠',
+            r'\\leq': '≤',
+            r'\\geq': '≥',
+            r'\\infty': '∞',
+            r'\\sum': 'Σ',
+            r'\\prod': 'Π',
+            r'\\sqrt': '√',
+            r'\\pi': 'π',
+            r'\\theta': 'θ',
+            r'\\alpha': 'α',
+            r'\\beta': 'β',
+            r'\\gamma': 'γ',
+            r'\\delta': 'δ',
+            r'\\frac{([^}]*)}{([^}]*)}': r'\1/\2',
+            r'\\left\(': '(',
+            r'\\right\)': ')',
+            r'\\left\[': '[',
+            r'\\right\]': ']',
+            r'\\left\{': '{',
+            r'\\right\}': '}',
+            r'\\ ': ' ',
+        }
+        
+        for latex, replacement in latex_replacements.items():
+            text = re.sub(latex, replacement, text)
+        
+        # Clean up any remaining backslashes before common characters
+        text = re.sub(r'\\([,.:;!?])', r'\1', text)
+        
+        return text
+    
+    def _parse_intermediate_steps(self, intermediate_steps: List) -> List[Dict[str, Any]]:
+        """Parse intermediate steps to extract tool usage and thoughts"""
+        parsed_steps = []
+        
+        for step in intermediate_steps:
+            if isinstance(step, tuple) and len(step) >= 2:
+                action = step[0]
+                result = step[1]
+                
+                step_info = {
+                    "type": "tool_use",
+                    "timestamp": datetime.now().isoformat()
+                }
+                
+                # Extract tool information
+                if hasattr(action, 'tool'):
+                    step_info["tool"] = action.tool
+                    step_info["tool_input"] = getattr(action, 'tool_input', '')
+                    step_info["tool_output"] = str(result)
+                    
+                    # Extract agent's reasoning if available
+                    if hasattr(action, 'log'):
+                        step_info["thought"] = action.log
+                
+                parsed_steps.append(step_info)
+        
+        return parsed_steps
+    
     def _parse_output(self, response):
         """Parse the output from different LLM formats"""
+        output_text = ""
+        tool_calls = []
+        
         if isinstance(response, dict):
             output = response.get("output", "")
+            
+            # Extract intermediate steps if available
+            if "intermediate_steps" in response:
+                tool_calls = self._parse_intermediate_steps(response["intermediate_steps"])
             
             # Special handling for Claude's format
             if isinstance(output, list) and len(output) > 0:
                 # If it's a list of dicts with 'text' key
                 if isinstance(output[0], dict) and 'text' in output[0]:
-                    return output[0]['text']
+                    output_text = output[0]['text']
                 # If it's a list of strings
                 elif isinstance(output[0], str):
-                    return output[0]
+                    output_text = output[0]
             # If output is a string that looks like a list representation
             elif isinstance(output, str) and output.startswith("[{") and output.endswith("}]"):
                 try:
-                    import json
                     parsed = json.loads(output.replace("'", '"'))
                     if isinstance(parsed, list) and len(parsed) > 0 and 'text' in parsed[0]:
-                        return parsed[0]['text']
+                        output_text = parsed[0]['text']
                 except:
-                    pass
+                    output_text = str(output)
+            else:
+                output_text = str(output)
             
-            return str(output)
+            # Clean LaTeX formatting, especially for OpenAI responses
+            if self.llm_type == "openai":
+                output_text = self._clean_latex_formatting(output_text)
+            
         else:
-            return str(response)
+            output_text = str(response)
+            # Clean LaTeX formatting for OpenAI
+            if self.llm_type == "openai":
+                output_text = self._clean_latex_formatting(output_text)
+        
+        return output_text, tool_calls
     
-    def chat(self, message: str) -> str:
-        """Chat with the agent"""
+    def chat(self, message: str) -> Tuple[str, List[Dict[str, Any]]]:
+        """Chat with the agent and return response with tool usage info"""
         try:
-            # For older versions of langchain, we might need to use 'input' key
+            # Invoke the agent
             response = self.agent_executor.invoke({
                 "input": message
             })
             
-            # Parse the output properly
-            return self._parse_output(response)
+            # Parse the output and tool calls
+            output_text, tool_calls = self._parse_output(response)
+            
+            return output_text, tool_calls
                 
         except Exception as e:
             # If there's an error, try to provide a helpful response
             error_msg = str(e)
             if "API" in error_msg or "api" in error_msg:
-                return f"I apologize, but there seems to be an issue with the API connection. Please check your API key and try again. Error: {error_msg}"
+                return f"I apologize, but there seems to be an issue with the API connection. Please check your API key and try again. Error: {error_msg}", []
             elif "tool" in error_msg.lower():
-                return f"I encountered an issue while using one of my tools. Let me try to answer your question without tools: {message}"
+                return f"I encountered an issue while using one of my tools. Let me try to answer your question without tools: {message}", []
             else:
-                return f"I apologize, but I encountered an error while processing your request: {error_msg}"
+                return f"I apologize, but I encountered an error while processing your request: {error_msg}", []
     
     def clear_memory(self):
         """Clear the conversation memory"""
@@ -260,7 +364,9 @@ class LangChainAgent:
         """Load conversation history into memory"""
         self.memory.clear()
         for msg in messages:
-            if msg["role"] == "user":
-                self.memory.chat_memory.add_user_message(msg["content"])
-            else:
-                self.memory.chat_memory.add_ai_message(msg["content"])
+            # Skip metadata entries
+            if msg["role"] in ["user", "assistant"]:
+                if msg["role"] == "user":
+                    self.memory.chat_memory.add_user_message(msg["content"])
+                else:
+                    self.memory.chat_memory.add_ai_message(msg["content"])
