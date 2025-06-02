@@ -3,9 +3,7 @@ from typing import Dict, Any, List, Optional, Tuple
 from langchain.agents import AgentExecutor, create_tool_calling_agent
 from langchain.memory import ConversationBufferMemory
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
-from langchain_core.messages import SystemMessage
 from langchain_community.tools import DuckDuckGoSearchRun
-from langchain_community.utilities import OpenWeatherMapAPIWrapper
 from langchain.tools import Tool
 from datetime import datetime
 import math
@@ -16,6 +14,82 @@ import json
 from langchain_openai import ChatOpenAI
 from langchain_anthropic import ChatAnthropic
 from langchain_google_genai import ChatGoogleGenerativeAI
+
+
+# Model configurations
+MODEL_CONFIGS = {
+    # OpenAI Models
+    "openai_gpt-4o": {
+        "vendor": "OpenAI",
+        "display_name": "GPT-4o",
+        "model_id": "gpt-4o",
+        "llm_type": "openai"
+    },
+    "openai_gpt-4o-mini": {
+        "vendor": "OpenAI",
+        "display_name": "GPT-4o Mini",
+        "model_id": "gpt-4o-mini",
+        "llm_type": "openai"
+    },
+    "openai_gpt-4-turbo": {
+        "vendor": "OpenAI",
+        "display_name": "GPT-4 Turbo",
+        "model_id": "gpt-4-turbo-preview",
+        "llm_type": "openai"
+    },
+    "openai_gpt-3.5-turbo": {
+        "vendor": "OpenAI",
+        "display_name": "GPT-3.5 Turbo",
+        "model_id": "gpt-3.5-turbo",
+        "llm_type": "openai"
+    },
+    
+    # Anthropic Models
+    "claude_3.5-sonnet": {
+        "vendor": "Anthropic",
+        "display_name": "Claude 3.5 Sonnet",
+        "model_id": "claude-3-5-sonnet-20241022",
+        "llm_type": "claude"
+    },
+    "claude_3.5-haiku": {
+        "vendor": "Anthropic",
+        "display_name": "Claude 3.5 Haiku",
+        "model_id": "claude-3-5-haiku-20241022",
+        "llm_type": "claude"
+    },
+    "claude_3-opus": {
+        "vendor": "Anthropic",
+        "display_name": "Claude 3 Opus",
+        "model_id": "claude-3-opus-20240229",
+        "llm_type": "claude"
+    },
+    "claude_3-sonnet": {
+        "vendor": "Anthropic",
+        "display_name": "Claude 3 Sonnet",
+        "model_id": "claude-3-sonnet-20240229",
+        "llm_type": "claude"
+    },
+    
+    # Google Models
+    "gemini_2.0-flash": {
+        "vendor": "Google",
+        "display_name": "Gemini 2.0 Flash",
+        "model_id": "gemini-2.0-flash-exp",
+        "llm_type": "gemini"
+    },
+    "gemini_1.5-pro": {
+        "vendor": "Google",
+        "display_name": "Gemini 1.5 Pro",
+        "model_id": "gemini-1.5-pro",
+        "llm_type": "gemini"
+    },
+    "gemini_1.5-flash": {
+        "vendor": "Google",
+        "display_name": "Gemini 1.5 Flash",
+        "model_id": "gemini-1.5-flash",
+        "llm_type": "gemini"
+    }
+}
 
 
 class CalculatorTool:
@@ -42,23 +116,15 @@ class WeatherTool:
     """Weather information tool"""
     
     def __init__(self):
-        # You can add OpenWeatherMap API key to .env if you want real weather data
         self.api_key = os.getenv("OPENWEATHER_API_KEY")
         
     def get_weather(self, location: str) -> str:
         """Get weather information for a location"""
-        if self.api_key:
-            try:
-                weather = OpenWeatherMapAPIWrapper(openweathermap_api_key=self.api_key)
-                return weather.run(location)
-            except Exception as e:
-                return f"Could not fetch weather data: {str(e)}"
-        else:
-            # Simulated weather data
-            import random
-            temps = range(15, 30)
-            conditions = ["Sunny", "Partly Cloudy", "Cloudy", "Clear"]
-            return f"Weather in {location}: {random.choice(conditions)}, {random.choice(temps)}°C"
+        # Simulated weather data
+        import random
+        temps = range(15, 30)
+        conditions = ["Sunny", "Partly Cloudy", "Cloudy", "Clear"]
+        return f"Weather in {location}: {random.choice(conditions)}, {random.choice(temps)}°C"
 
 
 class TimeTool:
@@ -74,12 +140,19 @@ class TimeTool:
 class LangChainAgent:
     """Main agent class that handles different LLMs and tools"""
     
-    def __init__(self, llm_type: str, api_key: str, model_name: str):
-        self.llm_type = llm_type.lower()
-        self.api_key = api_key
-        self.model_name = model_name
+    def __init__(self, model_key: str):
+        if model_key not in MODEL_CONFIGS:
+            raise ValueError(f"Unknown model key: {model_key}")
         
-        # Initialize LLM based on type
+        self.model_config = MODEL_CONFIGS[model_key]
+        self.model_key = model_key
+        self.llm_type = self.model_config["llm_type"]
+        self.model_id = self.model_config["model_id"]
+        
+        # Get API key based on vendor
+        self.api_key = self._get_api_key()
+        
+        # Initialize LLM
         self.llm = self._initialize_llm()
         
         # Initialize tools
@@ -94,32 +167,46 @@ class LangChainAgent:
         # Create agent
         self.agent_executor = self._create_agent()
     
+    def _get_api_key(self) -> str:
+        """Get the appropriate API key based on LLM type"""
+        if self.llm_type == "openai":
+            return os.getenv("OPENAI_API_KEY")
+        elif self.llm_type == "claude":
+            return os.getenv("CLAUDE_API_KEY")
+        elif self.llm_type == "gemini":
+            return os.getenv("GEMINI_API_KEY")
+        else:
+            raise ValueError(f"No API key configuration for LLM type: {self.llm_type}")
+    
     def _initialize_llm(self):
         """Initialize the appropriate LLM based on type"""
+        if not self.api_key:
+            raise ValueError(f"No API key found for {self.llm_type}")
+        
         try:
             if self.llm_type == "openai":
                 return ChatOpenAI(
-                    model=self.model_name,
+                    model=self.model_id,
                     api_key=self.api_key,
                     temperature=0.7
                 )
             elif self.llm_type == "claude":
                 return ChatAnthropic(
-                    model=self.model_name,
+                    model=self.model_id,
                     api_key=self.api_key,
                     temperature=0.7,
                     anthropic_api_key=self.api_key
                 )
             elif self.llm_type == "gemini":
                 return ChatGoogleGenerativeAI(
-                    model=self.model_name,
+                    model=self.model_id,
                     google_api_key=self.api_key,
                     temperature=0.7
                 )
             else:
                 raise ValueError(f"Unsupported LLM type: {self.llm_type}")
         except Exception as e:
-            raise Exception(f"Failed to initialize {self.llm_type} LLM: {str(e)}")
+            raise Exception(f"Failed to initialize {self.model_config['vendor']} {self.model_config['display_name']}: {str(e)}")
     
     def _initialize_tools(self) -> List[Tool]:
         """Initialize all available tools"""
@@ -130,7 +217,7 @@ class LangChainAgent:
             search = DuckDuckGoSearchRun()
             search_tool = Tool(
                 name="web_search",
-                description="Search the internet for current information, news, and facts. Use this when you need up-to-date information.",
+                description="Search the internet for current information, news, and facts.",
                 func=search.run
             )
             tools.append(search_tool)
@@ -140,7 +227,7 @@ class LangChainAgent:
         # Calculator tool
         calc_tool = Tool(
             name="calculator",
-            description="Perform mathematical calculations. Input should be a mathematical expression like '2+2' or '25*36'.",
+            description="Perform mathematical calculations.",
             func=CalculatorTool.calculate
         )
         tools.append(calc_tool)
@@ -148,7 +235,7 @@ class LangChainAgent:
         # Weather tool
         weather_tool = Tool(
             name="weather",
-            description="Get current weather information for any city or location. Input should be a city name.",
+            description="Get weather information for any location.",
             func=WeatherTool().get_weather
         )
         tools.append(weather_tool)
@@ -156,7 +243,7 @@ class LangChainAgent:
         # Time tool
         time_tool = Tool(
             name="current_time",
-            description="Get the current date and time. No input required.",
+            description="Get current date and time.",
             func=lambda x: TimeTool.get_current_time()
         )
         tools.append(time_tool)
@@ -165,28 +252,17 @@ class LangChainAgent:
     
     def _create_agent(self):
         """Create the agent executor"""
-        # Get tool names for the system message
-        tool_names = [tool.name for tool in self.tools]
+        # Get tool descriptions
         tool_descriptions = "\n".join([f"- {tool.name}: {tool.description}" for tool in self.tools])
         
-        # Create system message with tool information
-        system_message = f"""You are a helpful AI assistant with access to various tools. 
+        # Create system message
+        system_message = f"""You are a helpful AI assistant powered by {self.model_config['vendor']} {self.model_config['display_name']}.
         
         You have access to the following tools:
         {tool_descriptions}
         
-        Always use the appropriate tools when needed to provide accurate and up-to-date information.
-        Be conversational and helpful. If you use a tool, explain what you're doing and interpret the results for the user.
-        
-        IMPORTANT: When presenting mathematical results or numbers, use plain text formatting only. 
-        Do not use LaTeX formatting like \\(...\\) or $...$ - just write numbers and equations in plain text.
-        For example, write "25 × 36 = 900" instead of "\\(25 \\times 36 = 900\\)".
-        
-        When using tools:
-        - For calculations, use the calculator tool
-        - For current information or news, use the web_search tool
-        - For weather information, use the weather tool
-        - For current time, use the current_time tool
+        Always use the appropriate tools when needed. Be conversational and helpful.
+        When presenting mathematical results, use plain text formatting only (no LaTeX).
         """
         
         # Create prompt template
@@ -200,7 +276,7 @@ class LangChainAgent:
         # Create agent
         agent = create_tool_calling_agent(self.llm, self.tools, prompt)
         
-        # Create agent executor with intermediate steps enabled
+        # Create agent executor
         agent_executor = AgentExecutor(
             agent=agent,
             tools=self.tools,
@@ -208,20 +284,16 @@ class LangChainAgent:
             verbose=True,
             handle_parsing_errors=True,
             max_iterations=3,
-            return_intermediate_steps=True  # Enable to capture tool usage
+            return_intermediate_steps=True
         )
         
         return agent_executor
     
     def _clean_latex_formatting(self, text: str) -> str:
         """Remove LaTeX formatting from text"""
-        # Remove inline math delimiters \(...\)
+        # Remove inline math delimiters
         text = re.sub(r'\\\((.*?)\\\)', r'\1', text)
-        
-        # Remove display math delimiters \[...\]
         text = re.sub(r'\\\[(.*?)\\\]', r'\1', text)
-        
-        # Remove $ delimiters
         text = re.sub(r'\$([^\$]*)\$', r'\1', text)
         
         # Replace common LaTeX commands
@@ -239,31 +311,15 @@ class LangChainAgent:
             r'\\prod': 'Π',
             r'\\sqrt': '√',
             r'\\pi': 'π',
-            r'\\theta': 'θ',
-            r'\\alpha': 'α',
-            r'\\beta': 'β',
-            r'\\gamma': 'γ',
-            r'\\delta': 'δ',
-            r'\\frac{([^}]*)}{([^}]*)}': r'\1/\2',
-            r'\\left\(': '(',
-            r'\\right\)': ')',
-            r'\\left\[': '[',
-            r'\\right\]': ']',
-            r'\\left\{': '{',
-            r'\\right\}': '}',
-            r'\\ ': ' ',
         }
         
         for latex, replacement in latex_replacements.items():
             text = re.sub(latex, replacement, text)
         
-        # Clean up any remaining backslashes before common characters
-        text = re.sub(r'\\([,.:;!?])', r'\1', text)
-        
         return text
     
     def _parse_intermediate_steps(self, intermediate_steps: List) -> List[Dict[str, Any]]:
-        """Parse intermediate steps to extract tool usage and thoughts"""
+        """Parse intermediate steps to extract tool usage"""
         parsed_steps = []
         
         for step in intermediate_steps:
@@ -276,13 +332,11 @@ class LangChainAgent:
                     "timestamp": datetime.now().isoformat()
                 }
                 
-                # Extract tool information
                 if hasattr(action, 'tool'):
                     step_info["tool"] = action.tool
                     step_info["tool_input"] = getattr(action, 'tool_input', '')
                     step_info["tool_output"] = str(result)
                     
-                    # Extract agent's reasoning if available
                     if hasattr(action, 'log'):
                         step_info["thought"] = action.log
                 
@@ -298,19 +352,16 @@ class LangChainAgent:
         if isinstance(response, dict):
             output = response.get("output", "")
             
-            # Extract intermediate steps if available
+            # Extract intermediate steps
             if "intermediate_steps" in response:
                 tool_calls = self._parse_intermediate_steps(response["intermediate_steps"])
             
-            # Special handling for Claude's format
+            # Handle different output formats
             if isinstance(output, list) and len(output) > 0:
-                # If it's a list of dicts with 'text' key
                 if isinstance(output[0], dict) and 'text' in output[0]:
                     output_text = output[0]['text']
-                # If it's a list of strings
                 elif isinstance(output[0], str):
                     output_text = output[0]
-            # If output is a string that looks like a list representation
             elif isinstance(output, str) and output.startswith("[{") and output.endswith("}]"):
                 try:
                     parsed = json.loads(output.replace("'", '"'))
@@ -321,13 +372,12 @@ class LangChainAgent:
             else:
                 output_text = str(output)
             
-            # Clean LaTeX formatting, especially for OpenAI responses
+            # Clean LaTeX formatting for OpenAI models
             if self.llm_type == "openai":
                 output_text = self._clean_latex_formatting(output_text)
             
         else:
             output_text = str(response)
-            # Clean LaTeX formatting for OpenAI
             if self.llm_type == "openai":
                 output_text = self._clean_latex_formatting(output_text)
         
@@ -336,25 +386,15 @@ class LangChainAgent:
     def chat(self, message: str) -> Tuple[str, List[Dict[str, Any]]]:
         """Chat with the agent and return response with tool usage info"""
         try:
-            # Invoke the agent
-            response = self.agent_executor.invoke({
-                "input": message
-            })
-            
-            # Parse the output and tool calls
+            response = self.agent_executor.invoke({"input": message})
             output_text, tool_calls = self._parse_output(response)
-            
             return output_text, tool_calls
-                
         except Exception as e:
-            # If there's an error, try to provide a helpful response
             error_msg = str(e)
             if "API" in error_msg or "api" in error_msg:
-                return f"I apologize, but there seems to be an issue with the API connection. Please check your API key and try again. Error: {error_msg}", []
-            elif "tool" in error_msg.lower():
-                return f"I encountered an issue while using one of my tools. Let me try to answer your question without tools: {message}", []
+                return f"API connection error. Please check your {self.model_config['vendor']} API key.", []
             else:
-                return f"I apologize, but I encountered an error while processing your request: {error_msg}", []
+                return f"Error: {error_msg}", []
     
     def clear_memory(self):
         """Clear the conversation memory"""
@@ -364,9 +404,7 @@ class LangChainAgent:
         """Load conversation history into memory"""
         self.memory.clear()
         for msg in messages:
-            # Skip metadata entries
-            if msg["role"] in ["user", "assistant"]:
-                if msg["role"] == "user":
-                    self.memory.chat_memory.add_user_message(msg["content"])
-                else:
-                    self.memory.chat_memory.add_ai_message(msg["content"])
+            if msg["role"] == "user":
+                self.memory.chat_memory.add_user_message(msg["content"])
+            elif msg["role"] == "assistant":
+                self.memory.chat_memory.add_ai_message(msg["content"])
