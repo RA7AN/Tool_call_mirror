@@ -1602,12 +1602,34 @@ wheels = [
 ]
 
 [[package]]
+name = "python-decouple"
+version = "3.8"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/e1/97/373dcd5844ec0ea5893e13c39a2c67e7537987ad8de3842fe078db4582fa/python-decouple-3.8.tar.gz", hash = "sha256:ba6e2657d4f376ecc46f77a3a615e058d93ba5e465c01bbe57289bfb7cce680f", size = 9612 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a2/d4/9193206c4563ec771faf2ccf54815ca7918529fe81f6adb22ee6d0e06622/python_decouple-3.8-py3-none-any.whl", hash = "sha256:d0d45340815b25f4de59c974b855bb38d03151d81b037d9e3f463b0c9f8cbd66", size = 9947 },
+]
+
+[[package]]
 name = "python-dotenv"
 version = "1.1.0"
 source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/88/2c/7bb1416c5620485aa793f2de31d3df393d3686aa8a8506d11e10e13c5baf/python_dotenv-1.1.0.tar.gz", hash = "sha256:41f90bc6f5f177fb41f53e87666db362025010eb28f60a01c9143bfa33a2b2d5", size = 39920 }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/1e/18/98a99ad95133c6a6e2005fe89faedf294a748bd5dc803008059409ac9b1e/python_dotenv-1.1.0-py3-none-any.whl", hash = "sha256:d7c01d9e2293916c18baf562d95698754b0dbbb5e74d457c45d4f6561fb9d55d", size = 20256 },
+]
+
+[[package]]
+name = "python-steam-api"
+version = "2.1.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "beautifulsoup4" },
+    { name = "requests" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/8d/b8/496494c8b81fa9f3124ccc3204d315f32da2d33afbb70ca878e9ce7ff4a4/python_steam_api-2.1.1.tar.gz", hash = "sha256:90e73a3c394ddb417958f638c080f2d30d7c270edfd5befe5326b91f57bb5dca", size = 25229 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/9d/03/3be6a76927c3d193a986145ee71147e36fa12439b733ba46eab8d58d7a74/python_steam_api-2.1.1-py3-none-any.whl", hash = "sha256:e3e9ac51726cbd8622e4548eeb172f161bd61e3b0d6406cb4322aa43eaf98c3b", size = 18122 },
 ]
 
 [[package]]
@@ -1881,6 +1903,18 @@ wheels = [
 ]
 
 [[package]]
+name = "steamspypi"
+version = "1.1.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "requests" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/84/8a/446e7294569b668cc54b341d81c37f0eeffc5ad617fadc7c82f54909a37d/steamspypi-1.1.1.tar.gz", hash = "sha256:abb27c7840fd5cc41daf4939c528af2d73499b063b7be08366376eed628f6480", size = 8944 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/30/0b/13869df8eb3b6545839e5f551e33e5a9eb00807f6ccce6e08ae954b25496/steamspypi-1.1.1-py3-none-any.whl", hash = "sha256:ee98e4a1b8f9135d54264a8d73b50f94922f4818201ac77eea589b07b0cf79e3", size = 11302 },
+]
+
+[[package]]
 name = "streamlit"
 version = "1.45.1"
 source = { registry = "https://pypi.org/simple" }
@@ -1967,8 +2001,11 @@ dependencies = [
     { name = "mypy" },
     { name = "pyowm" },
     { name = "pytest" },
+    { name = "python-decouple" },
     { name = "python-dotenv" },
+    { name = "python-steam-api" },
     { name = "ruff" },
+    { name = "steamspypi" },
     { name = "streamlit" },
     { name = "wikipedia" },
     { name = "xmltodict" },
@@ -1987,8 +2024,11 @@ requires-dist = [
     { name = "mypy", specifier = ">=1.7.1" },
     { name = "pyowm", specifier = ">=3.3.0" },
     { name = "pytest", specifier = ">=7.4.3" },
+    { name = "python-decouple", specifier = ">=3.8" },
     { name = "python-dotenv", specifier = ">=1.0.0" },
+    { name = "python-steam-api", specifier = ">=2.1.1" },
     { name = "ruff", specifier = ">=0.1.8" },
+    { name = "steamspypi", specifier = ">=1.1.1" },
     { name = "streamlit", specifier = ">=1.29.0" },
     { name = "wikipedia", specifier = ">=1.4.0" },
     { name = "xmltodict", specifier = ">=0.14.2" },
