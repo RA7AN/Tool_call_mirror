@@ -81,8 +81,8 @@ class ChatDatabase:
                 message["role"],
                 message["content"],
                 message.get("timestamp", datetime.now().isoformat()),
-                message.get("llm_vendor", ""),
-                message.get("llm_model", ""),
+                "",  # Remove vendor
+                "",  # Remove model
                 tool_calls,
                 message_order
             ))

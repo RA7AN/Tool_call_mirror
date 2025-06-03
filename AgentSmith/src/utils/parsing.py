@@ -23,7 +23,12 @@ def parse_intermediate_steps(intermediate_steps: List) -> List[Dict[str, Any]]:
             # Extract tool information
             if hasattr(action, 'tool'):
                 step_info["tool"] = action.tool
-                step_info["tool_input"] = getattr(action, 'tool_input', '')
+                # Extract parameters from tool_input
+                if hasattr(action, 'tool_input'):
+                    if isinstance(action.tool_input, dict):
+                        step_info["parameters"] = action.tool_input
+                    else:
+                        step_info["parameters"] = {"input": str(action.tool_input)}
                 step_info["tool_output"] = str(result)
                 
                 # Extract agent's reasoning if available

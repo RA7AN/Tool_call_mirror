@@ -24,3 +24,6 @@ mypy>=1.7.1
 #Tool Dependancies
 googlemaps>=4.10.0
 youtube_search>=2.1.2
+
+pytrends>=4.9.2
+pandas>=2.0.0

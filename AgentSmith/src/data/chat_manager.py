@@ -144,12 +144,32 @@ class ChatManager:
         if not messages or not st.session_state.current_model_key:
             return {}
         
-        model_config = MODEL_CONFIGS[st.session_state.current_model_key]
+        # Get the first message as context
+        context = messages[0] if messages else None
+        
+        # Remove vendor/model details from messages
+        cleaned_messages = []
+        for msg in messages:
+            cleaned_msg = {
+                "role": msg["role"],
+                "content": msg["content"]
+            }
+            if msg.get("tool_calls"):
+                cleaned_msg["tool_calls"] = msg["tool_calls"]
+            cleaned_messages.append(cleaned_msg)
+        
         return {
-            "session_id": st.session_state.session_id,
-            "model": f"{model_config['vendor']} {model_config['display_name']}",
-            "export_timestamp": datetime.now().isoformat(),
-            "messages": messages
+            "task_id": st.session_state.session_id,
+            "info": {
+                "task": {
+                    "user_id": "user",
+                    "instruction": context["content"] if context and context["role"] == "user" else "",
+                    "outputs": []
+                },
+                "source": "chat",
+                "user_cost": 0.0
+            },
+            "traj": cleaned_messages
         }
 
     def load_session(self, session_id: str):
