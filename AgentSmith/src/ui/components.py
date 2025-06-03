@@ -139,8 +139,13 @@ def render_message(message: str, is_user: bool = False, tools_used: list = None)
     # Determine message class based on sender
     msg_class = "user-msg" if is_user else "assistant-msg"
     
-    # Render the message
-    st.markdown(f'<div class="{msg_class}">{message}</div>', unsafe_allow_html=True)
+    # For assistant messages, check if content contains markdown elements
+    if not is_user and ("![" in message or "###" in message or "**[" in message):
+        # Use Streamlit's native markdown for formatted content with images or links
+        st.markdown(message)
+    else:
+        # Regular text message with custom styling
+        st.markdown(f'<div class="{msg_class}">{message}</div>', unsafe_allow_html=True)
     
     # If tools were used, display them
     if tools_used and not is_user:
@@ -232,3 +237,4 @@ def render_chat_session_item(session_id: str, timestamp: str, preview: str, is_a
         </div>
     </div>
     """, unsafe_allow_html=True)
+    

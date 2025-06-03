@@ -1,7 +1,7 @@
 """Parsing utilities for LLM outputs and tool calls."""
 
 import json
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Tuple
 from datetime import datetime
 from .text_processing import clean_latex_formatting
 
@@ -35,33 +35,51 @@ def parse_intermediate_steps(intermediate_steps: List) -> List[Dict[str, Any]]:
     return parsed_steps
 
 
-def parse_llm_output(response: Dict[str, Any], llm_type: str) -> tuple[str, List[Dict[str, Any]]]:
+def parse_llm_output(response: Dict[str, Any], llm_type: str) -> Tuple[str, List[Dict[str, Any]]]:
     """Parse the output from different LLM formats"""
     output_text = ""
     tool_calls = []
     
     if isinstance(response, dict):
-        output = response.get("output", "")
-        
         # Extract intermediate steps if available
         if "intermediate_steps" in response:
             tool_calls = parse_intermediate_steps(response["intermediate_steps"])
+            
+            # Check if there are tool outputs to include
+            for step in response["intermediate_steps"]:
+                if isinstance(step, tuple) and len(step) >= 2:
+                    tool_output = str(step[1])
+                    # If the tool output contains URLs or structured data, include it
+                    if any(keyword in tool_output for keyword in ['http', 'www', '🎥', '📍', '🔗']):
+                        # Append tool output to the main output
+                        if output_text:
+                            output_text += "\n\n"
+                        output_text += tool_output
+        
+        # Get the agent's final output
+        agent_output = response.get("output", "")
         
         # Handle different output formats
-        if isinstance(output, list) and len(output) > 0:
-            if isinstance(output[0], dict) and 'text' in output[0]:
-                output_text = output[0]['text']
-            elif isinstance(output[0], str):
-                output_text = output[0]
-        elif isinstance(output, str) and output.startswith("[{") and output.endswith("}]"):
-            try:
-                parsed = json.loads(output.replace("'", '"'))
-                if isinstance(parsed, list) and len(parsed) > 0 and 'text' in parsed[0]:
-                    output_text = parsed[0]['text']
-            except:
-                output_text = str(output)
+        if isinstance(agent_output, list) and len(agent_output) > 0:
+            if isinstance(agent_output[0], dict) and 'text' in agent_output[0]:
+                agent_text = agent_output[0]['text']
+            elif isinstance(agent_output[0], str):
+                agent_text = agent_output[0]
+            else:
+                agent_text = str(agent_output)
+        elif isinstance(agent_output, str):
+            agent_text = agent_output
         else:
-            output_text = str(output)
+            agent_text = str(agent_output)
+        
+        # If we already have tool output, append agent's commentary
+        if output_text and agent_text:
+            # Only add agent text if it's not redundant
+            if not any(phrase in agent_text.lower() for phrase in ["i found", "here are", "i have listed"]):
+                output_text = agent_text + "\n\n" + output_text
+            # Otherwise just use the tool output
+        elif not output_text:
+            output_text = agent_text
         
         # Clean LaTeX formatting for OpenAI models
         if llm_type == "openai":
