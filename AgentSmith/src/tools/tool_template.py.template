@@ -1,0 +1,55 @@
+"""Template for creating new tools. Copy this file and modify as needed."""
+
+from typing import Any
+
+from .base import BaseTool, ToolMetadata
+from .registry import register_tool
+
+
+@register_tool
+class YourToolName(BaseTool):
+    """Brief description of what your tool does."""
+    
+    @property
+    def metadata(self) -> ToolMetadata:
+        return ToolMetadata(
+            name="your_tool_name",
+            description="Detailed description of what your tool does",
+            category="category",  # e.g., "search", "math", "utility", "api"
+            version="1.0.0",
+            author="Your Name",
+            requires_api_key=False,  # Set to True if API key needed
+            api_key_env_var="YOUR_API_KEY",  # e.g., "OPENAI_API_KEY"
+            rate_limited=False,  # Set to True if rate limited
+            max_requests_per_minute=60,  # If rate limited
+            tags=["tag1", "tag2"]  # Relevant tags
+        )
+    
+    def validate_input(self, input_data: Any) -> bool:
+        """Validate input data."""
+        # Add your validation logic
+        return True
+    
+    def preprocess(self, input_data: Any) -> Any:
+        """Preprocess input if needed."""
+        # Add preprocessing logic if needed
+        return input_data
+    
+    def _execute(self, input_data: Any) -> Any:
+        """
+        Main tool logic goes here.
+        
+        Args:
+            input_data: Preprocessed input data
+            
+        Returns:
+            Raw result (will be postprocessed)
+        """
+        # Implement your tool logic here
+        result = f"Processed: {input_data}"
+        return result
+    
+    def postprocess(self, result: Any) -> str:
+        """Format the result for display."""
+        # Format your result nicely
+        return str(result)
