@@ -219,13 +219,14 @@ def render_chat_interface():
     if not current_messages and st.session_state.current_model_key and not st.session_state.first_prompt_used:
         model_config = MODEL_CONFIGS[st.session_state.current_model_key]
         welcome_msg = f"""
-        👋 Hello! I'm powered by **{model_config['vendor']} {model_config['display_name']}**.
+        👋 Hello! I'm an Agent powered by **{model_config['vendor']} {model_config['display_name']}**.
         
         I can help you with:
         - 🔍 **Web Search**: Current information and news
         - 🧮 **Calculations**: Mathematical problems
         - 🌤️ **Weather**: Current conditions anywhere
         - 🕒 **Time**: Current date and time
+        - 📧 **Email**: Send and receive emails 
 
         Just ask me anything! I can even combine multiple tools to answer complex
         questions.
