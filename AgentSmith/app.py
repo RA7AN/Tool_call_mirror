@@ -227,6 +227,7 @@ def render_chat_interface():
         - 🌤️ **Weather**: Current conditions anywhere
         - 🕒 **Time**: Current date and time
         - 📧 **Email**: Send and receive emails 
+        - and so much more!
 
         Just ask me anything! I can even combine multiple tools to answer complex
         questions.
