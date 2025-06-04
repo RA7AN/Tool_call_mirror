@@ -26,3 +26,4 @@ youtube_search>=2.1.2
 pytrends>=4.9.2
 pandas>=2.0.0
 wikipedia>=1.4.0
+amadeus>=9.0.0
