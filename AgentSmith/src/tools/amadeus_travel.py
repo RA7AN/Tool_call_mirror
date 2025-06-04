@@ -1,7 +1,7 @@
 """Comprehensive Amadeus travel tool with improved parsing."""
 
 import os
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Tuple
 from datetime import datetime, timedelta
 from dotenv import load_dotenv
 from amadeus import Client, ResponseError

@@ -23,12 +23,12 @@ class YouTubeSearchTool(BaseTool):
     def metadata(self) -> ToolMetadata:
         return ToolMetadata(
             name="youtube_search",
-            description="Search YouTube videos. Format: 'search query' or 'search query, number_of_results' (max 10)",
-            category="entertainment",
+            description="Find relevant YouTube videos for supplementary information. Returns video titles and links to complement other search results.",
+            category="information",
             version="1.0.0",
             author="System",
             requires_api_key=False,
-            tags=["youtube", "video", "search", "entertainment", "tutorial", "music"]
+            tags=["youtube", "video", "search", "supplementary", "information"]
         )
     
     def validate_input(self, input_data: Any) -> bool:
@@ -56,7 +56,7 @@ class YouTubeSearchTool(BaseTool):
             num_results = min(int(parts[1].strip()), 10)  # Max 10 results
         else:
             query = input_str
-            num_results = 5  # Default
+            num_results = 3  # Reduced default for better integration
         
         return {
             "query": query,
@@ -198,48 +198,21 @@ class YouTubeSearchTool(BaseTool):
             }
     
     def postprocess(self, result: Dict[str, Any]) -> str:
-        """Format the result for display with embedded thumbnails and better formatting."""
+        """Format the result for display in a concise manner suitable for integration."""
         if result["status"] == "error":
-            return f"❌ {result['message']}"
+            return f"No YouTube videos found for: {result.get('message', 'unknown error')}"
         
-        # Create HTML-formatted output for better display
+        if not result.get("videos"):
+            return f"No YouTube videos found for '{result['query']}'"
+        
+        # Very concise format for integration
+        videos = result["videos"][:3]  # Limit to top 3 for integration
+        
         output = []
-        output.append(f"## 🎥 YouTube Search Results for '{result['query']}'")
-        output.append(f"*Found {result['found_results']} videos*")
-        output.append("")
+        output.append(f"Relevant YouTube videos about '{result['query']}':")
         
-        for video in result["videos"]:
-            # Create a formatted video entry with embedded thumbnail
-            output.append(f"### {video['position']}. {video['title']}")
-            
-            # Add author info if available
-            if video['author'] != "YouTube Creator":
-                output.append(f"*by {video['author']}*")
-            
-            output.append("")
-            
-            # Embed thumbnail as an image
-            output.append(f"![{video['title']}]({video['thumbnail_medium']})")
-            
-            output.append("")
-            
-            # Add description
-            output.append(f"📝 {video['description']}")
-            
-            output.append("")
-            
-            # Add links with icons
-            output.append(f"🎬 **[Watch on YouTube]({video['url']})**")
-            output.append(f"📱 **[Short Link]({video['short_url']})**")
-            output.append(f"🔗 **[Embed Link]({video['embed_url']})**")
-            
-            output.append("")
-            output.append("---")
-            output.append("")
-        
-        output.append("💡 **Tips:**")
-        output.append("- Click on any link to watch the video")
-        output.append("- Right-click on thumbnails to save images")
-        output.append("- Use embed links to add videos to your website")
+        for video in videos:
+            title = video['title'][:60] + "..." if len(video['title']) > 60 else video['title']
+            output.append(f"• {title} - {video['url']}")
         
         return "\n".join(output)
