@@ -105,7 +105,7 @@ def create_agent(model_key: str):
             return None
         
         with st.spinner(f"🔧 Initializing {model_config['vendor']} {model_config['display_name']}..."):
-            agent = LangChainAgent(model_key)
+            agent = LangChainAgent(model_key, chat_manager=chat_manager)
             
             # Load existing messages using ChatManager
             existing_messages = chat_manager.get_current_messages()

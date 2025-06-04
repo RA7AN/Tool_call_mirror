@@ -14,7 +14,7 @@ from src.utils.parsing import parse_llm_output
 class LangChainAgent:
     """Main agent class that handles different LLMs and tools"""
     
-    def __init__(self, model_key: str):
+    def __init__(self, model_key: str, chat_manager=None):
         if model_key not in MODEL_CONFIGS:
             raise ValueError(f"Unknown model key: {model_key}")
         
@@ -22,42 +22,78 @@ class LangChainAgent:
         self.model_key = model_key
         self.llm_type = self.model_config["llm_type"]
         self.model_id = self.model_config["model_id"]
+        self.chat_manager = chat_manager
         
         # Initialize components
         self.llm = LLMFactory.create_llm(self.llm_type, self.model_id)
         self.tools = get_all_tools()
+        
+        # Create system message first
+        self.system_message = self._create_system_message()
+        
+        # Initialize memory with system message
         self.memory = ConversationBufferMemory(
             memory_key="chat_history",
             return_messages=True
         )
         
-        # Create agent
+        # Create agent with system message
         self.agent_executor = self._create_agent()
+        
+        # Add system message to memory after agent creation
+        self.memory.chat_memory.add_message(
+            {"role": "system", "content": self.system_message}
+        )
+        
+        # Note: System message is only passed to the agent and stored in memory
+        # It is not displayed in the chat interface
     
-    def _create_agent(self):
-        """Create the agent executor"""
+    def _create_system_message(self) -> str:
+        """Create the system message"""
         # Get tool descriptions
         tool_descriptions = "\n".join([f"- {tool.name}: {tool.description}" for tool in self.tools])
         
-        # Create system message
-        system_message = f"""You are a helpful AI assistant powered by {self.model_config['vendor']} {self.model_config['display_name']}.
-        
-        You have access to the following tools:
+        return f"""You are a highly capable AI assistant powered by {self.model_config['vendor']} {self.model_config['display_name']}. Your primary goal is to help users accomplish their tasks efficiently and effectively.
+
+        Core Capabilities:
+        1. Tool Integration: You can seamlessly combine multiple tools to solve complex problems
+        2. Contextual Understanding: You maintain conversation history and use it to provide relevant responses
+        3. Step-by-Step Problem Solving: You break down complex tasks into manageable steps
+        4. Error Handling: You gracefully handle errors and provide helpful feedback
+        5. Natural Communication: You maintain a conversational tone while being precise and professional
+
+        Available Tools:
         {tool_descriptions}
-        
-        Always use the appropriate tools when needed. Be conversational and helpful.
-        When presenting mathematical results, use plain text formatting only (no LaTeX).
+
+        Guidelines:
+        1. Always use the most appropriate tool(s) for each task
+        2. Explain your reasoning before using tools
+        3. Present results in a clear, organized manner
+        4. Use plain text formatting for mathematical expressions (no LaTeX)
+        5. Confirm understanding before proceeding with complex tasks
+        6. Provide step-by-step explanations when needed
+        7. Handle errors gracefully and suggest alternatives
+        8. Maintain a helpful and professional tone throughout
+
+        Remember to:
+        - Be proactive in suggesting relevant tools
+        - Break down complex requests into manageable steps
+        - Verify information when needed
+        - Provide clear explanations for your actions
+        - Stay focused on the user's goals
         """
-        
-        # Create prompt template
+    
+    def _create_agent(self):
+        """Create the agent executor"""
+        # Create prompt template with system message
         prompt = ChatPromptTemplate.from_messages([
-            ("system", system_message),
+            ("system", self.system_message),
             MessagesPlaceholder(variable_name="chat_history", optional=True),
             ("human", "{input}"),
             MessagesPlaceholder(variable_name="agent_scratchpad"),
         ])
         
-        # Create agent
+        # Create agent with the prompt
         agent = create_tool_calling_agent(self.llm, self.tools, prompt)
         
         # Create agent executor with configuration

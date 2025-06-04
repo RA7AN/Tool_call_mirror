@@ -130,16 +130,29 @@ class ChatManager:
         return len(messages), tool_uses
     
     def export_chat_data(self) -> Dict[str, Any]:
-        """Export current chat data"""
+        """Export current chat data in the format matching new.json"""
         messages = self.get_current_messages()
         if not messages or not st.session_state.current_model_key:
             return {}
         
-        # Get the first message as context
-        context = messages[0] if messages else None
+        # Get the system message from the agent
+        system_message = ""
+        if st.session_state.current_model_key in st.session_state.agents:
+            agent = st.session_state.agents[st.session_state.current_model_key]
+            if agent:
+                system_message = agent.system_message
         
-        # Remove vendor/model details from messages
+        # Clean and format messages to match new.json format
         cleaned_messages = []
+        
+        # Add system message as first message if it exists
+        if system_message:
+            cleaned_messages.append({
+                "role": "system",
+                "content": system_message
+            })
+        
+        # Add the rest of the messages
         for msg in messages:
             cleaned_msg = {
                 "role": msg["role"],
@@ -147,19 +160,13 @@ class ChatManager:
             }
             if msg.get("tool_calls"):
                 cleaned_msg["tool_calls"] = msg["tool_calls"]
+            if msg["role"] == "tool":
+                cleaned_msg["tool_call_id"] = msg.get("tool_call_id", "")
+                cleaned_msg["name"] = msg.get("name", "")
             cleaned_messages.append(cleaned_msg)
         
         return {
             "task_id": st.session_state.session_id,
-            "info": {
-                "task": {
-                    "user_id": "user",
-                    "instruction": context["content"] if context and context["role"] == "user" else "",
-                    "outputs": []
-                },
-                "source": "chat",
-                "user_cost": 0.0
-            },
             "traj": cleaned_messages
         }
 
