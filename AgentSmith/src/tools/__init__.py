@@ -2,6 +2,7 @@
 
 from .registry import ToolRegistry, register_tool
 from .base import BaseTool, ToolMetadata
+from .current_time import CurrentTimeTool  # Explicitly import the current time tool
 
 # Auto-discover all tools in the package
 ToolRegistry.auto_discover()
@@ -34,5 +35,6 @@ __all__ = [
     "register_tool",
     "get_all_tools",
     "get_tool_by_name",
-    "list_available_tools"
+    "list_available_tools",
+    "CurrentTimeTool"  # Add CurrentTimeTool to __all__
 ]
