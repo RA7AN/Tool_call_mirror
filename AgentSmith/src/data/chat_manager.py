@@ -106,16 +106,7 @@ class ChatManager:
         if st.session_state.current_model_key:
              model_config = MODEL_CONFIGS[st.session_state.current_model_key]
              welcome_msg = f"""
-             👋 Hello! I'm powered by **{model_config['vendor']} {model_config['display_name']}**.
-
-             I can help you with:
-             - 🔍 **Web Search**: Current information and news
-             - 🧮 **Calculations**: Mathematical problems
-             - 🌤️ **Weather**: Current conditions anywhere
-             - 🕒 **Time**: Current date and time
-
-             Just ask me anything! I can even combine multiple tools to answer complex
-             questions.
+             Hello! I'm powered by <b>{model_config['vendor']} {model_config['display_name']}</b>. I can combine multiple tools to answer complex questions.
              """
              # Add the welcome message using the add_message method
              # This will add it to both session state and the database

@@ -13,6 +13,8 @@ class SteamTool(BaseTool):
     def __init__(self):
         super().__init__()
         self.api_key = os.getenv("STEAM_KEY")
+        if not self.api_key:
+            raise ValueError("STEAM_KEY environment variable is not set.")
         self.base_url = "http://api.steampowered.com"
     
     @property

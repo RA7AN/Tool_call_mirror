@@ -215,26 +215,7 @@ def render_chat_interface():
     # Get messages using ChatManager
     current_messages = chat_manager.get_current_messages()
     
-    # Welcome message logic - derived from oldapp.py
-    if not current_messages and st.session_state.current_model_key and not st.session_state.first_prompt_used:
-        model_config = MODEL_CONFIGS[st.session_state.current_model_key]
-        welcome_msg = f"""
-        👋 Hello! I'm an Agent powered by **{model_config['vendor']} {model_config['display_name']}**.
-        
-        I can help you with:
-        - 🔍 **Web Search**: Current information and news
-        - 🧮 **Calculations**: Mathematical problems
-        - 🌤️ **Weather**: Current conditions anywhere
-        - 🕒 **Time**: Current date and time
-        - 📧 **Email**: Send and receive emails 
-        - and so much more!
-
-        Just ask me anything! I can even combine multiple tools to answer complex
-        questions.
-        """
-        # Add welcome message to chat history via ChatManager
-        chat_manager.add_message("assistant", welcome_msg)
-        current_messages = chat_manager.get_current_messages() # Re-fetch messages
+    # Remove the welcome message logic - let ChatManager handle it
     
     # Display messages
     messages_container = st.container()
@@ -251,18 +232,6 @@ def render_chat_interface():
     if st.session_state.chat_stopped:
         st.info("⏹️ Chat stopped. Start a new chat to continue.")
     else:
-        # Quick examples - only show if no prompts have been used yet
-        if not current_messages or not st.session_state.first_prompt_used: # Show examples if no messages or no user prompt yet
-            col1, col2, col3, col4 = st.columns(4)
-            examples = ["Calculate 25 * 36", "Search AI news", "Weather NYC", "Current time"]
-            
-            for col, example in zip([col1, col2, col3, col4], examples):
-                with col:
-                    if st.button(example, key=f"ex_{example}", use_container_width=True):
-                        st.session_state.pending_prompt = example
-                        st.session_state.first_prompt_used = True # Set flag when example is used
-                        st.rerun()
-        
         # Handle prompt - derived from oldapp.py
         if hasattr(st.session_state, 'pending_prompt'):
             prompt = st.session_state.pending_prompt
@@ -272,10 +241,7 @@ def render_chat_interface():
                 # Add user message via ChatManager
                 chat_manager.add_message("user", prompt)
                 
-                # Process message
-                handle_user_prompt(prompt)
-                
-                # Rerun to display new message and response
+                 # Immediately rerun to show user message
                 st.rerun()
         else:
             prompt = st.chat_input("Type your message...", key="chat_input")
@@ -286,11 +252,19 @@ def render_chat_interface():
                 # Add user message via ChatManager
                 chat_manager.add_message("user", prompt)
                 
-                # Process message
-                handle_user_prompt(prompt)
+                # Set a flag to indicate we need to process this message
+                st.session_state.pending_response = prompt
                 
-                # Rerun to display new message and response
+                # Immediately rerun to show user message
                 st.rerun()
+
+        # Process pending response after UI update
+        if hasattr(st.session_state, 'pending_response'):
+            prompt_to_process = st.session_state.pending_response
+            del st.session_state.pending_response
+            handle_user_prompt(prompt_to_process)
+            # Rerun after processing to show agent response
+            st.rerun()
 
 
 def handle_user_prompt(prompt: str):

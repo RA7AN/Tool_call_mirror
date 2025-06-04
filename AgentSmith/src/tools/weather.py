@@ -2,6 +2,7 @@
 
 import os
 import random
+import requests
 from typing import Any
 
 from .base import BaseTool, ToolMetadata
@@ -39,10 +40,36 @@ class WeatherTool(BaseTool):
         api_key = os.getenv(self.metadata.api_key_env_var)
         
         if api_key:
-            # TODO: Implement real weather API call
-            pass
+            try:
+                # OpenWeatherMap API call
+                url = "http://api.openweathermap.org/data/2.5/weather"
+                params = {
+                    "q": location,
+                    "appid": api_key,
+                    "units": "metric"  # Use Celsius
+                }
+                
+                response = requests.get(url, params=params, timeout=10)
+                response.raise_for_status()
+                
+                data = response.json()
+                
+                return {
+                    "location": data["name"],
+                    "condition": data["weather"][0]["description"].title(),
+                    "temperature": round(data["main"]["temp"]),
+                    "humidity": data["main"]["humidity"],
+                    "wind_speed": round(data["wind"]["speed"] * 3.6)  # Convert m/s to km/h
+                }
+                
+            except requests.RequestException as e:
+                # Fall back to simulated data if API fails
+                print(f"Weather API error: {e}. Using simulated data.")
+            except KeyError as e:
+                # Handle unexpected API response format
+                print(f"Unexpected API response format: {e}. Using simulated data.")
         
-        # Simulated weather data
+        # Simulated weather data (fallback)
         temps = list(range(15, 30))
         conditions = ["Sunny", "Partly Cloudy", "Cloudy", "Clear", "Rainy", "Foggy"]
         humidity = list(range(40, 80))

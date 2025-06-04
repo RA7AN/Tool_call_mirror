@@ -85,7 +85,7 @@ API_KEY_ENV_VARS = {
 # Agent configuration
 AGENT_CONFIG = {
     "temperature": 0.7,
-    "max_iterations": 3,
+    "max_iterations": 10,
     "handle_parsing_errors": True,
     "verbose": True,
     "return_intermediate_steps": True
