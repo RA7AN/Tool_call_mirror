@@ -83,6 +83,10 @@ def create_model_selector():
     if st.session_state.current_model_key in option_keys:
         current_index = option_keys.index(st.session_state.current_model_key)
     
+    # Initialize the model selector in session state if not present
+    if "model_selector" not in st.session_state:
+        st.session_state.model_selector = options[current_index]
+    
     selected_option = st.selectbox(
         "🤖 Select AI Model",
         options,

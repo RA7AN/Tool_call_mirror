@@ -4,12 +4,16 @@ from typing import Dict, Any, List, Tuple
 from langchain.agents import AgentExecutor, create_tool_calling_agent
 from langchain.memory import ConversationBufferMemory
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
+import logging
 
 from .config import MODEL_CONFIGS, AGENT_CONFIG
 from .llm_factory import LLMFactory
 from src.tools import get_all_tools
 from src.utils.parsing import parse_llm_output
 
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 class LangChainAgent:
     """Main agent class that handles different LLMs and tools"""
@@ -31,10 +35,14 @@ class LangChainAgent:
         # Create system message first
         self.system_message = self._create_system_message()
         
+        # Log system message
+        logger.info("\n=== System Prompt ===\n%s\n===================", self.system_message)
+        
         # Initialize memory with system message
         self.memory = ConversationBufferMemory(
             memory_key="chat_history",
-            return_messages=True
+            return_messages=True,
+            output_key="output"
         )
         
         # Create agent with system message
