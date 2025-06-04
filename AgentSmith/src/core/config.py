@@ -53,6 +53,12 @@ MODEL_CONFIGS = {
         "model_id": "claude-3-sonnet-20240229",
         "llm_type": "claude"
     },
+    "claude-3-7-sonnet": {
+        "vendor": "Anthropic",
+        "display_name": "Claude 3.7 Sonnet",
+        "model_id": "claude-3-7-sonnet-latest",
+        "llm_type": "claude"
+    },
     
     # Google Models
     "gemini_2.0-flash": {
