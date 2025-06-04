@@ -25,13 +25,13 @@ class GooglePlacesTool(BaseTool):
     def metadata(self) -> ToolMetadata:
         return ToolMetadata(
             name="google_places",
-            description="Search places, get details, reviews, photos, and distances. Format: 'search_type | query | location'. Types: search, details, reviews, photos, distance",
+            description="Search for places and businesses using text queries. Get details, reviews, photos, and calculate distances. Format: 'search_type | query | location'. \n\nSearch Types:\n- 'search' or ANY_TERM: General text search (e.g., 'search | restaurants | New York' or 'cycling routes | Bangalore')\n- 'details': Get full info for a place\n- 'reviews': Get user reviews\n- 'photos': Get place images\n- 'distance': Calculate travel distance/time between two places\n\nExamples:\n- 'search | coffee shops | Times Square'\n- 'cycling routes | Bangalore'\n- 'parks | Hyderabad'\n- 'details | Central Park New York'\n- 'distance | Times Square | Central Park'",
             category="location",
-            version="1.1.0",
+            version="1.3.0",
             author="System",
             requires_api_key=True,
             api_key_env_var="GOOGLE_PLACES_API_KEY",
-            tags=["places", "location", "business", "restaurant", "maps", "google", "photos", "distance"]
+            tags=["places", "location", "business", "restaurant", "maps", "google", "search", "reviews", "photos", "distance", "text-search"]
         )
     
     def validate_input(self, input_data: Any) -> bool:
@@ -160,28 +160,15 @@ class GooglePlacesTool(BaseTool):
             print(f"[GooglePlacesTool] Executing: type={search_type}, query={query}, location={location}")
             
             if search_type in ["nearby", "search"]:
-                # Search for places
+                # Use text-based search like the working test
                 if location:
-                    # First geocode the location
-                    geocode_result = self.gmaps.geocode(location)
-                    if geocode_result:
-                        lat = geocode_result[0]['geometry']['location']['lat']
-                        lng = geocode_result[0]['geometry']['location']['lng']
-                        location_coords = (lat, lng)
-                    else:
-                        location_coords = None
+                    # Combine query with location for text search
+                    full_query = f"{query} {location}"
                 else:
-                    location_coords = None
+                    full_query = query
                 
-                # Perform places search
-                if location_coords:
-                    results = self.gmaps.places_nearby(
-                        location=location_coords,
-                        keyword=query,
-                        radius=5000  # 5km radius
-                    )
-                else:
-                    results = self.gmaps.places(query=query)
+                # Use simple text search instead of nearby search
+                results = self.gmaps.places(query=full_query)
                 
                 places = []
                 for place in results.get('results', [])[:5]:  # Top 5 results
@@ -200,7 +187,7 @@ class GooglePlacesTool(BaseTool):
                 
                 return {
                     "status": "success",
-                    "search_type": search_type,
+                    "search_type": "search",
                     "query": query,
                     "location": location or "Not specified",
                     "results_count": len(places),
@@ -306,8 +293,7 @@ class GooglePlacesTool(BaseTool):
                     }
             
             elif search_type == "distance":
-                # Calculate distance between two places
-                # For distance, query is origin and location is destination
+                # Calculate distance between two places (working in test)
                 if not location:
                     return {
                         "status": "error",
@@ -330,9 +316,40 @@ class GooglePlacesTool(BaseTool):
                     }
             
             else:
+                # Treat any unknown search type as a general search
+                print(f"[GooglePlacesTool] Unknown search type '{search_type}', treating as general search")
+                
+                if location:
+                    # If search_type is actually a category, use it as part of the query
+                    full_query = f"{search_type} {query} {location}"
+                else:
+                    full_query = f"{search_type} {query}"
+                
+                # Use simple text search
+                results = self.gmaps.places(query=full_query)
+                
+                places = []
+                for place in results.get('results', [])[:5]:  # Top 5 results
+                    place_info = {
+                        "name": place.get('name'),
+                        "address": place.get('vicinity', place.get('formatted_address', 'N/A')),
+                        "rating": place.get('rating', 'N/A'),
+                        "user_ratings": place.get('user_ratings_total', 0),
+                        "price_level": self._get_price_level(place.get('price_level')),
+                        "open_now": self._get_open_status(place),
+                        "types": place.get('types', [])[:3],
+                        "place_id": place.get('place_id'),
+                        "photos": self._get_place_photos(place.get('place_id'))[:1]
+                    }
+                    places.append(place_info)
+                
                 return {
-                    "status": "error",
-                    "message": f"Unknown search type: {search_type}. Use 'search', 'details', 'reviews', 'photos', or 'distance'"
+                    "status": "success",
+                    "search_type": "search",
+                    "query": f"{search_type} {query}",
+                    "location": location or "Not specified",
+                    "results_count": len(places),
+                    "places": places
                 }
                 
         except googlemaps.exceptions.ApiError as e:
@@ -342,6 +359,8 @@ class GooglePlacesTool(BaseTool):
             }
         except Exception as e:
             print(f"[GooglePlacesTool] Error in _execute: {e}")
+            import traceback
+            traceback.print_exc()
             return {
                 "status": "error", 
                 "message": f"Error: {str(e)}"
