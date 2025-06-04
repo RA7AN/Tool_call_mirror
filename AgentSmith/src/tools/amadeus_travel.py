@@ -44,34 +44,167 @@ class AmadeusComprehensiveTool(BaseTool):
     def metadata(self) -> ToolMetadata:
         return ToolMetadata(
             name="amadeus_travel",
-            description="Search flights, hotels, airports. Examples: 'flights from NYC to London', 'hotels in Paris', 'airports near Tokyo'",
+            description=(
+                "Search for flights, hotels, or airports using the Amadeus API.\n\n"
+                "For **flights**, provide either a natural language query (e.g., 'flights from NYC to London on 2024-07-01') "
+                "or a structured object with keys: `origin`, `destination`, and (optionally) `departure_date` in YYYY-MM-DD format.\n"
+                "For **hotels**, use queries like 'hotels in Paris'.\n"
+                "For **airports**, use queries like 'airports near Tokyo'."
+            ),
             category="travel",
-            version="2.0.0",
+            version="2.1.0",
             author="System",
             requires_api_key=True,
             api_key_env_var="AMADEUS_CLIENT_ID",
             tags=["travel", "flights", "hotels", "airports", "booking", "amadeus"]
         )
     
+    @property
+    def parameter_schema(self) -> dict:
+        """Schema for LLMs to use structured input for robust flight search."""
+        return {
+            "type": "object",
+            "properties": {
+                "type": {
+                    "type": "string",
+                    "enum": ["flight", "hotel", "airport"],
+                    "description": "Type of search: 'flight', 'hotel', or 'airport'."
+                },
+                "origin": {
+                    "type": "string",
+                    "description": "Origin city or airport (for flights)."
+                },
+                "destination": {
+                    "type": "string",
+                    "description": "Destination city or airport (for flights)."
+                },
+                "departure_date": {
+                    "type": "string",
+                    "pattern": r"^\d{4}-\d{2}-\d{2}$",
+                    "description": "Departure date in YYYY-MM-DD format (for flights)."
+                },
+                "city": {
+                    "type": "string",
+                    "description": "City name for hotel search."
+                },
+                "location": {
+                    "type": "string",
+                    "description": "Location or city for airport search."
+                }
+            },
+            "required": [],
+            "oneOf": [
+                {"required": ["type", "origin", "destination", "departure_date"], "properties": {"type": {"const": "flight"}}},
+                {"required": ["type", "city"], "properties": {"type": {"const": "hotel"}}},
+                {"required": ["type", "location"], "properties": {"type": {"const": "airport"}}}
+            ]
+        }
+    
+    @property
+    def llm_instructions(self) -> str:
+        """Instructions for LLMs to use this tool robustly."""
+        return (
+            "To search for flights, use the structured input format:\n"
+            "{\n"
+            '  "type": "flight",\n'
+            '  "origin": "<origin city or airport>",\n'
+            '  "destination": "<destination city or airport>",\n'
+            '  "departure_date": "<YYYY-MM-DD>"\n'
+            "}\n"
+            "For hotels, use:\n"
+            "{\n"
+            '  "type": "hotel",\n'
+            '  "city": "<city name>"\n'
+            "}\n"
+            "For airports, use:\n"
+            "{\n"
+            '  "type": "airport",\n'
+            '  "location": "<city or location>"\n'
+            "}\n"
+            "Always prefer structured input for robust results. The `departure_date` for flights must be in the future and in YYYY-MM-DD format."
+        )
+    
     def validate_input(self, input_data: Any) -> bool:
-        """Validate input format."""
+        """Validate input format for both string and structured dict."""
         if isinstance(input_data, dict):
+            # Accept structured input for flights, hotels, airports
+            if "type" in input_data:
+                t = input_data["type"]
+                if t == "flight":
+                    return all(k in input_data for k in ("origin", "destination", "departure_date"))
+                if t == "hotel":
+                    return "city" in input_data
+                if t == "airport":
+                    return "location" in input_data
             if "__arg1" in input_data:
                 input_data = input_data["__arg1"]
         return isinstance(input_data, str) and len(input_data.strip()) > 0
     
     def preprocess(self, input_data: Any) -> str:
-        """Extract the query."""
+        """Extract the query, or pass through structured dict."""
         if isinstance(input_data, dict):
+            if "type" in input_data:
+                # Pass through for structured input
+                return input_data
             if "__arg1" in input_data:
                 input_data = input_data["__arg1"]
         return str(input_data).strip()
     
     def run(self, input_data: Any) -> str:
-        """Override run to handle LangChain's argument format."""
-        if isinstance(input_data, dict):
-            if "__arg1" in input_data:
-                input_data = input_data["__arg1"]
+        """Override run to handle both structured and natural language input."""
+        if isinstance(input_data, dict) and "type" in input_data:
+            # Structured input
+            t = input_data["type"]
+            if t == "flight":
+                flight_params = {
+                    "origin": input_data.get("origin", ""),
+                    "destination": input_data.get("destination", ""),
+                    "departure_date": input_data.get("departure_date", None)
+                }
+                if not (flight_params["origin"] and flight_params["destination"] and flight_params["departure_date"]):
+                    return self.postprocess({
+                        "status": "error",
+                        "message": "Missing required fields for flight search. Provide origin, destination, and departure_date."
+                    })
+                result = self._search_flights(
+                    flight_params["origin"],
+                    flight_params["destination"],
+                    flight_params["departure_date"]
+                )
+                return self.postprocess({
+                    "status": "success",
+                    "type": "flight",
+                    "data": result
+                })
+            elif t == "hotel":
+                city = input_data.get("city", "")
+                if not city:
+                    return self.postprocess({
+                        "status": "error",
+                        "message": "Missing city for hotel search."
+                    })
+                result = self._search_hotels(city)
+                return self.postprocess({
+                    "status": "success",
+                    "type": "hotel",
+                    "data": result
+                })
+            elif t == "airport":
+                location = input_data.get("location", "")
+                if not location:
+                    return self.postprocess({
+                        "status": "error",
+                        "message": "Missing location for airport search."
+                    })
+                result = self._search_airports(location)
+                return self.postprocess({
+                    "status": "success",
+                    "type": "airport",
+                    "data": result
+                })
+        # Fallback to original logic for string queries
+        if isinstance(input_data, dict) and "__arg1" in input_data:
+            input_data = input_data["__arg1"]
         return super().run(input_data)
     
     def _get_airport_code(self, city_name: str) -> Tuple[str, str]:
@@ -471,8 +604,17 @@ class AmadeusComprehensiveTool(BaseTool):
                 "status": "error",
                 "message": "Please specify what you're looking for:\n- Flights: 'flights from [city] to [city]'\n- Hotels: 'hotels in [city]'\n- Airports: 'airports near [city]'"
             }
-    def postprocess(self, result: Dict[str, Any]) -> str:
-        """Format the result for display with optimized UI formatting."""
+    
+    def postprocess(self, result: Dict[str, Any], as_markdown: bool = False) -> Any:
+        """
+        Return results as structured data (dict/JSON) by default.
+        If as_markdown=True, returns a Markdown-formatted string for UI display.
+        """
+        if not as_markdown:
+            # Return the raw result for LLMs to reason over
+            return result
+
+        # --- Markdown formatting for UI (unchanged logic) ---
         if result["status"] == "error":
             return f"❌ {result['message']}"
         
@@ -481,22 +623,15 @@ class AmadeusComprehensiveTool(BaseTool):
         
         if result["type"] == "flight":
             if data["success"]:
-                # Header with flight route
                 output.append(f"# ✈️ Flight Search Results\n")
                 output.append(f"## {data['origin']} → {data['destination']}")
                 output.append(f"**Date:** {data['departure_date']}\n")
                 output.append("---\n")
-                
                 if data["flights"]:
                     output.append(f"### 🎫 Found {len(data['flights'])} flights\n")
-                    
-                    # Create a table-like format for flights
                     for i, flight in enumerate(data["flights"], 1):
-                        # Flight header with price prominently displayed
                         output.append(f"### Option {i}: {flight['airlines']}")
                         output.append(f"# 💵 {flight['price']['currency']} {flight['price']['total']}\n")
-                        
-                        # Flight details in a cleaner format
                         output.append("| | |")
                         output.append("|---|---|")
                         output.append(f"| **Departure** | 🛫 `{flight['departure']['time']}` from **{flight['departure']['airport']}** |")
@@ -504,7 +639,6 @@ class AmadeusComprehensiveTool(BaseTool):
                         output.append(f"| **Duration** | ⏱️ {flight['duration']} |")
                         output.append(f"| **Stops** | {self._format_stops(flight['stops'])} |")
                         output.append(f"| **Class** | {flight['cabin']} |")
-                        
                         output.append("\n---\n")
                 else:
                     output.append("### ℹ️ No flights found\n")
@@ -522,21 +656,16 @@ class AmadeusComprehensiveTool(BaseTool):
                 output.append(f"# 🏨 Hotels in {data['city']}\n")
                 output.append(f"**Total Results:** {data['total']} hotels found\n")
                 output.append("---\n")
-                
                 if data["hotels"]:
-                    # Display hotels in a card-like format
                     for i, hotel in enumerate(data["hotels"][:10], 1):
                         output.append(f"### {i}. {hotel['name']}")
-                        
                         details = []
                         if hotel['chain']:
                             details.append(f"**Chain:** {hotel['chain']}")
                         if hotel['address']:
                             details.append(f"**📍 Address:** {hotel['address']}")
-                        
                         if details:
                             output.append("\n".join(details))
-                        
                         output.append("\n")
                 else:
                     output.append("### ℹ️ No hotels found")
@@ -548,12 +677,9 @@ class AmadeusComprehensiveTool(BaseTool):
             if data["success"]:
                 output.append(f"# 🛩️ Airports near {data['location']}\n")
                 output.append("---\n")
-                
                 if data["airports"]:
-                    # Create a table for airports
                     output.append("| Code | Airport Name | Location |")
                     output.append("|------|--------------|----------|")
-                    
                     for airport in data["airports"]:
                         city_country = []
                         if airport['city']:
@@ -561,9 +687,7 @@ class AmadeusComprehensiveTool(BaseTool):
                         if airport['country']:
                             city_country.append(airport['country'])
                         location = ", ".join(city_country) if city_country else "N/A"
-                        
                         output.append(f"| **{airport['code']}** | {airport['name']} | {location} |")
-                    
                     output.append("")
                 else:
                     output.append("### ℹ️ No airports found")
@@ -571,10 +695,8 @@ class AmadeusComprehensiveTool(BaseTool):
                 output.append(f"### ❌ Airport Search Error\n")
                 output.append(f"{data.get('error', 'Unable to search airports')}")
         
-        # Footer
         output.append("\n---")
         output.append("*🔍 Data from Amadeus Travel API (Test Environment)*")
-        
         return "\n".join(output)
 
     def _format_stops(self, stops: int) -> str:
