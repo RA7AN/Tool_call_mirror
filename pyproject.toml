@@ -26,6 +26,7 @@ dependencies = [
     "ruff>=0.1.8",
     "steamspypi>=1.1.1",
     "streamlit>=1.29.0",
+    "timezonefinder>=6.5.9",
     "wikipedia>=1.4.0",
     "xmltodict>=0.14.2",
     "youtube-search>=2.1.2",
