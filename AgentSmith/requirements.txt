@@ -27,3 +27,7 @@ pytrends>=4.9.2
 pandas>=2.0.0
 wikipedia>=1.4.0
 amadeus>=9.0.0
+
+pytz>=2023.3
+timezonefinder>=6.2.0
+yfinance>=0.2.28
