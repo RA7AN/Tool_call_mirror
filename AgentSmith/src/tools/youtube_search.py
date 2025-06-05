@@ -213,6 +213,9 @@ class YouTubeSearchTool(BaseTool):
         
         for video in videos:
             title = video['title'][:60] + "..." if len(video['title']) > 60 else video['title']
+            # Include thumbnail image in markdown format
+            output.append(f"![{title}]({video['thumbnail']})")
             output.append(f"• {title} - {video['url']}")
+            output.append("")  # Add blank line between videos
         
         return "\n".join(output)
