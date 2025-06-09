@@ -1,4 +1,4 @@
-# AI Assistant Hub
+# AgentSmith
 
 A powerful AI assistant application with support for multiple LLM providers (OpenAI, Anthropic, Google) and integrated tools.
 
