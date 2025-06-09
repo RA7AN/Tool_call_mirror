@@ -60,6 +60,7 @@ pip install -r requirements.txt
 
 Create a `.env` file in the project root:
 
+```env
 # Amadeus Travel API
 AMADEUS_CLIENT_ID=your_amadeus_client_id
 AMADEUS_CLIENT_SECRET=your_amadeus_client_secret
@@ -84,16 +85,14 @@ OPENWEATHER_API_KEY=your_openweather_key
 
 # Gemini
 GEMINI_API_KEY=your_gemini_key
-GEMINI_MODEL=gemini-2.0-flash
 
 # OpenAI
 OPENAI_API_KEY=your_openai_key
-OPENAI_MODEL=gpt-4o
 
 # Claude
 CLAUDE_API_KEY=your_claude_key
-CLAUDE_MODEL=claude-3-sonnet-20240229
 ```
+
 ---
 
 ## 🧪 Usage
