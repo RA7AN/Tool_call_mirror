@@ -60,20 +60,40 @@ pip install -r requirements.txt
 
 Create a `.env` file in the project root:
 
-```env
+# Amadeus Travel API
+AMADEUS_CLIENT_ID=your_amadeus_client_id
+AMADEUS_CLIENT_SECRET=your_amadeus_client_secret
+AMADEUS_HOSTNAME=test
+
+# Google APIs (one key for all Google services)
+GOOGLE_PLACES_API_KEY=your_google_api_key
+
+# Gmail SMTP
+EMAIL_API_KEY=your_gmail_app_password
+EMAIL_ADDRESS=your_email@gmail.com
+EMAIL_PROVIDER=gmail
+
+# SerpApi (for Google Trends)
+SERPAPI_API_KEY=your_serpapi_key
+
+# Alpha Vantage (Financial Data)
+ALPHAVANTAGE_API_KEY=your_alpha_vantage_key
+
+# OpenWeatherMap
+OPENWEATHER_API_KEY=your_openweather_key
+
+# Gemini
+GEMINI_API_KEY=your_gemini_key
+GEMINI_MODEL=gemini-2.0-flash
+
 # OpenAI
-OPENAI_API_KEY=your_openai_api_key_here
+OPENAI_API_KEY=your_openai_key
+OPENAI_MODEL=gpt-4o
 
-# Anthropic
-CLAUDE_API_KEY=your_claude_api_key_here
-
-# Google
-GEMINI_API_KEY=your_gemini_api_key_here
-
-# Optional: Weather API
-OPENWEATHER_API_KEY=your_openweather_api_key_here
+# Claude
+CLAUDE_API_KEY=your_claude_key
+CLAUDE_MODEL=claude-3-sonnet-20240229
 ```
-
 ---
 
 ## 🧪 Usage
