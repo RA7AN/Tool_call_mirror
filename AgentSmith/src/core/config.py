@@ -3,6 +3,12 @@
 # Model configurations
 MODEL_CONFIGS = {
     # OpenAI Models
+    "openai_gpt-4.1": {
+        "vendor": "OpenAI",
+        "display_name": "GPT-4.1",
+        "model_id": "gpt-4.1",
+        "llm_type": "openai"
+    },
     "openai_gpt-4o": {
         "vendor": "OpenAI",
         "display_name": "GPT-4o",
@@ -59,6 +65,12 @@ MODEL_CONFIGS = {
         "model_id": "claude-3-7-sonnet-latest",
         "llm_type": "claude"
     },
+    "claude-4-sonnet-20240307": {
+        "vendor": "Anthropic",
+        "display_name": "Claude 4 Sonnet",
+        "model_id": "claude-4-sonnet-20240307",
+        "llm_type": "claude"
+    },
     
     # Google Models
     "gemini_2.0-flash": {
@@ -78,6 +90,21 @@ MODEL_CONFIGS = {
         "display_name": "Gemini 1.5 Flash",
         "model_id": "gemini-1.5-flash",
         "llm_type": "gemini"
+    },
+
+    # Together AI Models
+    "llama_4_maverick": {
+        "vendor": "Together AI",
+        "display_name": "Llama-4-Maverick-17B",
+        "model_id": "togethercomputer/llama-4-maverick-17b-128e-instruct-fp8",
+        "llm_type": "together"
+    },
+
+    "qwen_2.5_vl": {
+        "vendor": "Together",
+        "display_name": "Qwen2.5-VL (72B)",
+        "model_id": "together/Qwen2.5-VL-72B-Instruct",
+        "llm_type": "together"
     }
 }
 
@@ -85,7 +112,8 @@ MODEL_CONFIGS = {
 API_KEY_ENV_VARS = {
     "openai": "OPENAI_API_KEY",
     "claude": "CLAUDE_API_KEY",
-    "gemini": "GEMINI_API_KEY"
+    "gemini": "GEMINI_API_KEY",
+    "together": "TOGETHER_API_KEY",
 }
 
 # Agent configuration

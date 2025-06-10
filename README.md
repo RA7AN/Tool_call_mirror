@@ -27,7 +27,7 @@ A powerful AI assistant application with support for multiple LLM providers (Ope
 2. **Clone the repository:**
 
    ```bash
-   git clone https://github.com/yourusername/ai-assistant-hub.git
+   git clone https://github.com/deccanAI/tool-call-interface
    cd ai-assistant-hub
    ```
 
@@ -91,6 +91,8 @@ OPENAI_API_KEY=your_openai_key
 
 # Claude
 CLAUDE_API_KEY=your_claude_key
+
+#TOGETHER_API_KEY
 ```
 
 ---
