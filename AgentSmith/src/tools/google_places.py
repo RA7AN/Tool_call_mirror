@@ -25,7 +25,7 @@ class GooglePlacesTool(BaseTool):
     def metadata(self) -> ToolMetadata:
         return ToolMetadata(
             name="google_places",
-            description="Search for places and businesses using text queries. Get details, reviews, photos, and calculate distances. Format: 'search_type | query | location'. \n\nSearch Types:\n- 'search' or ANY_TERM: General text search (e.g., 'search | restaurants | New York' or 'cycling routes | Bangalore')\n- 'details': Get full info for a place\n- 'reviews': Get user reviews\n- 'photos': Get place images\n- 'distance': Calculate travel distance/time between two places\n\nExamples:\n- 'search | coffee shops | Times Square'\n- 'cycling routes | Bangalore'\n- 'parks | Hyderabad'\n- 'details | Central Park New York'\n- 'distance | Times Square | Central Park'",
+            description="Search for places and businesses using text queries. Get details, reviews, photos, and calculate distances. Format: 'search_type | query | location'",
             category="location",
             version="1.3.0",
             author="System",
