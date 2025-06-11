@@ -1,14 +1,36 @@
 """Comprehensive Amadeus travel tool with improved parsing."""
 
 import os
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, Tuple, Optional
 from datetime import datetime, timedelta
 from dotenv import load_dotenv
 from amadeus import Client, ResponseError
 import re
+from pydantic import BaseModel, Field
 
 from .base import BaseTool, ToolMetadata
 from .registry import register_tool
+from langchain.tools import StructuredTool
+
+
+class FlightSearchInput(BaseModel):
+    """Input schema for flight search."""
+    origin: str = Field(description="Origin city or airport code")
+    destination: str = Field(description="Destination city or airport code")
+    departure_date: str = Field(
+        description="Departure date in YYYY-MM-DD format",
+        pattern=r"^\d{4}-\d{2}-\d{2}$"
+    )
+
+
+class HotelSearchInput(BaseModel):
+    """Input schema for hotel search."""
+    city: str = Field(description="City name for hotel search")
+
+
+class AirportSearchInput(BaseModel):
+    """Input schema for airport search."""
+    location: str = Field(description="Location or city for airport search")
 
 
 @register_tool
@@ -126,6 +148,9 @@ class AmadeusComprehensiveTool(BaseTool):
     
     def validate_input(self, input_data: Any) -> bool:
         """Validate input format for both string and structured dict."""
+        if not self._initialized:
+            return False
+            
         if isinstance(input_data, dict):
             # Accept structured input for flights, hotels, airports
             if "type" in input_data:
@@ -707,3 +732,25 @@ class AmadeusComprehensiveTool(BaseTool):
             return "🔄 1 Stop"
         else:
             return f"🔄 {stops} Stops"
+
+# Create structured tools for each search type
+amadeus_flight_search = StructuredTool.from_function(
+    func=lambda origin, destination, departure_date: AmadeusComprehensiveTool()._search_flights(origin, destination, departure_date),
+    name="amadeus_flight_search",
+    description="Search for flights using origin, destination, and departure date.",
+    args_schema=FlightSearchInput
+)
+
+amadeus_hotel_search = StructuredTool.from_function(
+    func=lambda city: AmadeusComprehensiveTool()._search_hotels(city),
+    name="amadeus_hotel_search",
+    description="Search for hotels in a specific city.",
+    args_schema=HotelSearchInput
+)
+
+amadeus_airport_search = StructuredTool.from_function(
+    func=lambda location: AmadeusComprehensiveTool()._search_airports(location),
+    name="amadeus_airport_search",
+    description="Search for airports near a location.",
+    args_schema=AirportSearchInput
+)
