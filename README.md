@@ -23,7 +23,7 @@ A powerful AI assistant application with support for multiple LLM providers (Ope
    ```bash
    curl -LsSf https://astral.sh/uv/install.sh | sh
    ```
-   You will have to restart your terminal if this your first time installing uv.
+      You will have to restart your terminal if this your first time installing uv.
 
 2. **Clone the repository:**
 
@@ -42,10 +42,10 @@ A powerful AI assistant application with support for multiple LLM providers (Ope
 
 1. Create a virtual enviroonment [Optional]
 
-```bash
-python -m venv .venv
-```
-You only need to do this if you did not run the uv sync command above.
+   ```bash
+   python -m venv .venv
+   ```
+      You only need to do this if you did not run the uv sync command above.
 
 2. **Activate the virtual environment:**
 
@@ -115,13 +115,13 @@ TMDB_API_KEY=your_tmdb_api_key
 
 Run the application:
 
--**Using uv (recommended):**
+**Using uv (recommended):**
 
    ```bash
    uv run streamlit run app.py
    ```
 
--**Or use the following command after you have manually activated the virtual env:**
+**Or use the following command after you have manually activated the virtual env:**
 
 ```bash
 streamlit run app.py
