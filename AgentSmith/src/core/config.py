@@ -73,6 +73,12 @@ MODEL_CONFIGS = {
     },
     
     # Google Models
+    "gemini_2.5-flash": {
+        "vendor": "Google",
+        "display_name": "Gemini 2.5 Flash",
+        "model_id": "gemini-2.5-flash-preview-05-20",
+        "llm_type": "gemini"
+    },
     "gemini_2.0-flash": {
         "vendor": "Google",
         "display_name": "Gemini 2.0 Flash",
