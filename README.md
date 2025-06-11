@@ -23,38 +23,48 @@ A powerful AI assistant application with support for multiple LLM providers (Ope
    ```bash
    curl -LsSf https://astral.sh/uv/install.sh | sh
    ```
+   You will have to restart your terminal if this your first time installing uv.
 
 2. **Clone the repository:**
 
    ```bash
    git clone https://github.com/deccanAI/tool-call-interface
-   cd ai-assistant-hub
+   cd tool-call-interface
    ```
 
 3. **Create a virtual environment and install dependencies:**
 
    ```bash
-   uv venv
-   uv pip sync requirements.txt
+   uv sync
    ```
 
-4. **Activate the virtual environment:**
+### Alternatively, using pip
+
+1. Create a virtual enviroonment [Optional]
+
+```bash
+python -m venv .venv
+```
+You only need to do this if you did not run the uv sync command above.
+
+2. **Activate the virtual environment:**
 
    ```bash
    # On Windows
    .venv\Scripts\activate
 
-   # On macOS/Linux
+   # On macOS/Linux or in bash on Windows
    source .venv/bin/activate
    ```
-
-### Alternatively, using pip
+2. Install the dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
 ---
+
+
 
 ## ⚙️ Configuration
 
@@ -92,7 +102,11 @@ OPENAI_API_KEY=your_openai_key
 # Claude
 CLAUDE_API_KEY=your_claude_key
 
-#TOGETHER_API_KEY
+# Together AI
+TOGETHER_API_KEY=your_together_ai_key
+
+# TMDB (The Movie Database)
+TMDB_API_KEY=your_tmdb_api_key
 ```
 
 ---
@@ -100,6 +114,14 @@ CLAUDE_API_KEY=your_claude_key
 ## 🧪 Usage
 
 Run the application:
+
+-**Using uv (recommended):**
+
+   ```bash
+   uv run streamlit run app.py
+   ```
+
+-**Or use the following command after you have manually activated the virtual env:**
 
 ```bash
 streamlit run app.py

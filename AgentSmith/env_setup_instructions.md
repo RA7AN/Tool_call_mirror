@@ -1,5 +1,7 @@
 # Complete API Key Setup Guide for All Tools
 
+Fu
+
 ## Table of Contents
 1. [Amadeus Travel API](#1-amadeus-travel-api)
 2. [Google APIs (Places, Maps, etc.)](#2-google-apis)
@@ -7,7 +9,9 @@
 4. [SerpApi (Google Trends)](#4-serpapi)
 5. [Alpha Vantage (Financial Data)](#5-alpha-vantage)
 6. [OpenWeatherMap](#6-openweathermap)
-7. [No API Key Required Tools](#7-no-api-key-required)
+7. [TMDB (The Movie Database)](#7-tmdb)
+8. [Together AI](#8-together-ai)
+9. [No API Key Required Tools](#9-no-api-key-required)
 
 ---
 
@@ -73,7 +77,7 @@
     - Click "Save"
 
 ```env
-GOOGLE_PLACES_API_KEY=your_google_api_key_here
+GOOGLE_PLACES_API_KEY=your_google_api_key
 ```
 
 ### Free Tier Limits:
@@ -123,7 +127,7 @@ EMAIL_PROVIDER=gmail
 5. **Copy** your API key
 
 ```env
-SERPAPI_API_KEY=your_serpapi_key_here
+SERPAPI_API_KEY=your_serpapi_key
 ```
 
 ### Free Tier Limits:
@@ -141,7 +145,7 @@ SERPAPI_API_KEY=your_serpapi_key_here
 4. **Copy** the API key (shown immediately)
 
 ```env
-ALPHAVANTAGE_API_KEY=your_alpha_vantage_key_here
+ALPHAVANTAGE_API_KEY=your_alpha_vantage_key
 ```
 
 ### Free Tier Limits:
@@ -162,7 +166,7 @@ ALPHAVANTAGE_API_KEY=your_alpha_vantage_key_here
 6. **Copy** the default API key or create new one
 
 ```env
-OPENWEATHER_API_KEY=your_openweather_key_here
+OPENWEATHER_API_KEY=your_openweather_key
 ```
 
 ### Free Tier Limits:
@@ -171,7 +175,53 @@ OPENWEATHER_API_KEY=your_openweather_key_here
 
 ---
 
-## 7. No API Key Required Tools
+## 7. TMDB (The Movie Database)
+
+### Getting Your API Key:
+1. **Visit**: https://www.themoviedb.org/
+2. **Create an account** or sign in
+3. **Go to** your profile settings
+4. **Navigate to** the API section
+5. **Click** "Request an API key"
+6. **Fill out** the application form:
+   - Select "Developer" as the type
+   - Provide your website (can be localhost)
+   - Accept the terms
+7. **Copy** your API key (v3 auth)
+
+```env
+TMDB_API_KEY=your_tmdb_api_key_here
+```
+
+### Free Tier Limits:
+- **Unlimited requests**
+- **Rate limit**: 40 requests per 10 seconds
+- **No credit card required**
+
+---
+
+## 8. Together AI
+
+### Getting Your API Key:
+1. **Visit**: https://www.together.ai/
+2. **Sign up** for an account
+3. **Navigate to** your dashboard
+4. **Go to** API Keys section
+5. **Click** "Create New API Key"
+6. **Copy** your API key
+
+```env
+TOGETHER_API_KEY=your_together_ai_key_here
+```
+
+### Free Tier Limits:
+- **Free credits** for new users
+- **Pay-as-you-go** pricing after free credits
+- **Multiple models** available
+
+---
+
+## 9. No API Key Required Tools
 
 These tools work without any API key:
 
@@ -236,6 +286,12 @@ OPENAI_MODEL=gpt-4o
 # Claude
 CLAUDE_API_KEY=your_claude_key
 CLAUDE_MODEL=claude-3-sonnet-20240229
+
+# TMDB
+TMDB_API_KEY=your_tmdb_api_key
+
+# Together AI
+TOGETHER_API_KEY=your_together_ai_key
 ```
 
 ---
