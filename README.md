@@ -4,7 +4,7 @@ A powerful AI assistant application with support for multiple LLM providers (Ope
 
 ## 🚀 Features
 
-- 🤖 Multiple LLM support (GPT-4, Claude, Gemini)
+- 🤖 Multiple LLM support (GPT-4, Claude, Gemini, Llama, Qwen)
 - 🛠️ Integrated tools with easy plugin system
 - 💾 Persistent chat history with SQLite
 - 🎨 Modern, responsive UI
