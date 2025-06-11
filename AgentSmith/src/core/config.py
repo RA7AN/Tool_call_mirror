@@ -68,7 +68,7 @@ MODEL_CONFIGS = {
     "claude-4-sonnet-20240307": {
         "vendor": "Anthropic",
         "display_name": "Claude 4 Sonnet",
-        "model_id": "claude-4-sonnet-20240307",
+        "model_id": "claude-4-sonnet-20250514",
         "llm_type": "claude"
     },
     
@@ -96,14 +96,14 @@ MODEL_CONFIGS = {
     "llama_4_maverick": {
         "vendor": "Together AI",
         "display_name": "Llama-4-Maverick-17B",
-        "model_id": "togethercomputer/llama-4-maverick-17b-128e-instruct-fp8",
+        "model_id": "meta-llama/llama-4-maverick-17b-128e-instruct-fp8",
         "llm_type": "together"
     },
 
     "qwen_2.5_vl": {
-        "vendor": "Together",
-        "display_name": "Qwen2.5-VL (72B)",
-        "model_id": "together/Qwen2.5-VL-72B-Instruct",
+        "vendor": "Together AI",
+        "display_name": "Qwen-2.5-72B",
+        "model_id": "Qwen/Qwen2.5-72B-Instruct-Turbo",
         "llm_type": "together"
     }
 }

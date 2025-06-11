@@ -56,7 +56,7 @@ class YouTubeSearchTool(BaseTool):
             num_results = min(int(parts[1].strip()), 10)  # Max 10 results
         else:
             query = input_str
-            num_results = 3  # Reduced default for better integration
+            num_results = 5  # Reduced default for better integration
         
         return {
             "query": query,
@@ -206,7 +206,7 @@ class YouTubeSearchTool(BaseTool):
             return f"No YouTube videos found for '{result['query']}'"
         
         # Very concise format for integration
-        videos = result["videos"][:3]  # Limit to top 3 for integration
+        videos = result["videos"][:5]  # Limit to top 5 for integration
         
         output = []
         output.append(f"Relevant YouTube videos about '{result['query']}':")

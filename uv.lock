@@ -1205,6 +1205,21 @@ wheels = [
 ]
 
 [[package]]
+name = "langchain-together"
+version = "0.3.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "aiohttp" },
+    { name = "langchain-core" },
+    { name = "langchain-openai" },
+    { name = "requests" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/24/c4/64b92524121eaf4e805ade7ea68e71d52eab5e8fdad9b6b8e62f5a99eff4/langchain_together-0.3.0.tar.gz", hash = "sha256:c8a96377e49c065526435f766c6e1c7da3f7d054361326f079de8bd368ea76f2", size = 10247, upload-time = "2025-01-10T17:06:08.729Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a8/69/b3cbcf5b43acbc098c012ef75035fb0dc1e0f227f5161329ef9884a25ba4/langchain_together-0.3.0-py3-none-any.whl", hash = "sha256:4dcb4f6858c910c23d2268da1ed5f54e8cd01224ecf086dc7a8adbacdc6cb686", size = 12338, upload-time = "2025-01-10T17:06:06.678Z" },
+]
+
+[[package]]
 name = "langsmith"
 version = "0.3.44"
 source = { registry = "https://pypi.org/simple" }
@@ -2843,6 +2858,7 @@ dependencies = [
     { name = "langchain-community" },
     { name = "langchain-google-genai" },
     { name = "langchain-openai" },
+    { name = "langchain-together" },
     { name = "mypy" },
     { name = "pygithub" },
     { name = "pyowm" },
@@ -2877,6 +2893,7 @@ requires-dist = [
     { name = "langchain-community", specifier = ">=0.0.10" },
     { name = "langchain-google-genai", specifier = ">=0.0.5" },
     { name = "langchain-openai", specifier = ">=0.0.5" },
+    { name = "langchain-together", specifier = ">=0.3.0" },
     { name = "mypy", specifier = ">=1.7.1" },
     { name = "pygithub", specifier = ">=2.6.1" },
     { name = "pyowm", specifier = ">=3.3.0" },
