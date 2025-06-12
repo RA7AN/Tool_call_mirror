@@ -67,11 +67,11 @@ class AmadeusComprehensiveTool(BaseTool):
         return ToolMetadata(
             name="amadeus_travel",
             description=(
-                "Search for flights, hotels, or airports using the Amadeus API.\n\n"
-                "For **flights**, provide either a natural language query (e.g., 'flights from NYC to London on 2024-07-01') "
-                "or a structured object with keys: `origin`, `destination`, and (optionally) `departure_date` in YYYY-MM-DD format.\n"
-                "For **hotels**, use queries like 'hotels in Paris'.\n"
-                "For **airports**, use queries like 'airports near Tokyo'."
+                "Search for flights, hotels, or airports using the Amadeus API. "
+                "For flights, provide either a natural language query (e.g., 'flights from NYC to London on 2024-07-01') "
+                "or a structured object with keys: origin, destination, and (optionally) departure_date in YYYY-MM-DD format. "
+                "For hotels, use queries like 'hotels in Paris'. "
+                "For airports, use queries like 'airports near Tokyo'."
             ),
             category="travel",
             version="2.1.0",

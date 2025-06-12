@@ -51,14 +51,22 @@ class LLMFactory:
                 print(f"[Gemini] API Key length: {len(api_key)}")
                 print(f"[Gemini] Temperature: {temperature}")
                 
-                # Add retry configuration
-                return ChatGoogleGenerativeAI(
-                    model=model_id,
-                    google_api_key=api_key,
-                    temperature=temperature,
-                    max_retries=3,
-                    timeout=30
-                )
+                # Add retry configuration and detailed logging
+                try:
+                    gemini_llm = ChatGoogleGenerativeAI(
+                        model=model_id,
+                        google_api_key=api_key,
+                        temperature=temperature,
+                        max_retries=3,
+                        timeout=30
+                    )
+                    print(f"[Gemini] Successfully created LLM instance: {type(gemini_llm)}")
+                    print(f"[Gemini] LLM model attribute: {getattr(gemini_llm, 'model', 'N/A')}")
+                    return gemini_llm
+                except Exception as gemini_e:
+                    print(f"[Gemini] Error during LLM creation: {str(gemini_e)}")
+                    print(f"[Gemini] Error type: {type(gemini_e).__name__}")
+                    raise
             
             elif llm_type == "together":
                 return ChatTogether(

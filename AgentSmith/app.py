@@ -16,7 +16,6 @@ from src.ui.components import (
     apply_custom_css, render_header, render_message, 
     render_status_card, render_session_info, render_chat_session_item
 )
-from src.utils.parsing import format_tool_calls_display
 
 # Load environment variables
 load_dotenv()
@@ -200,7 +199,6 @@ def render_sidebar():
             sessions = db.get_all_sessions()
             for session in sessions[:10]:
                 if session['model_key'] in MODEL_CONFIGS:
-                    config = MODEL_CONFIGS[session['model_key']]
                     render_chat_session_item(
                         session_id=session['session_id'],
                         timestamp=session['last_updated'][:16].replace("T", " "),
@@ -229,7 +227,7 @@ def render_chat_interface():
             render_message(
                 message=msg["content"],
                 is_user=msg["role"] == "user",
-                tools_used=[call['tool'] for call in msg.get("tool_calls", [])] if msg.get("tool_calls") else None
+                tools_used=[call['tool'] for call in msg.get("tool_calls", [])] if msg.get("tool_calls") else []
             )
     
     # Chat input
@@ -272,27 +270,194 @@ def render_chat_interface():
 
 
 def handle_user_prompt(prompt: str):
-    """Process the user's prompt and get agent response"""
+    """Process the user's prompt and get agent response with retry logic"""
+    print(f"[HANDLE_PROMPT] Starting with prompt length: {len(prompt)}")
+    print(f"[HANDLE_PROMPT] Current model key: {st.session_state.current_model_key}")
+    
     if st.session_state.current_model_key not in st.session_state.agents or st.session_state.agents[st.session_state.current_model_key] is None:
         st.warning("Agent is not initialized. Please select a model.")
+        print("[HANDLE_PROMPT] Agent not initialized - exiting")
         return
 
     model_config = MODEL_CONFIGS[st.session_state.current_model_key]
     agent = st.session_state.agents[st.session_state.current_model_key]
+    
+    print(f"[HANDLE_PROMPT] Using model: {model_config['vendor']} {model_config['display_name']}")
+    print(f"[HANDLE_PROMPT] Agent type: {type(agent)}")
 
-    # Show user message immediately (handled in render_chat_interface)
-    # with messages_container: # messages_container is not accessible here
-    #     render_message(message=prompt, is_user=True)
-
-    with st.spinner(f"🤔 {model_config['display_name']} is thinking..."):
-        try:
-            response, tool_calls = agent.chat(prompt)
-            # Add assistant response via ChatManager
-            chat_manager.add_message("assistant", response, tool_calls)
-        except Exception as e:
-            error_msg = f"Error: {str(e)}\n\n{traceback.format_exc()}" # Include traceback in error message
-            # Add error message via ChatManager
-            chat_manager.add_message("assistant", error_msg)
+    # Retry configuration
+    max_retries = 3
+    base_delay = 2.0  # Start with 2 seconds
+    
+    # Add safety checks for prompt
+    if len(prompt.strip()) > 10000:  # Limit prompt length
+        chat_manager.add_message("assistant", "❌ Error: Prompt is too long. Please shorten your message.")
+        print("[HANDLE_PROMPT] Prompt too long - exiting")
+        return
+    
+    for attempt in range(max_retries + 1):
+        print(f"[HANDLE_PROMPT] Attempt {attempt + 1}/{max_retries + 1}")
+        
+        if attempt == 0:
+            # First attempt
+            with st.spinner(f"🤔 {model_config['display_name']} is thinking..."):
+                try:
+                    print("[HANDLE_PROMPT] Calling agent.chat() - First attempt")
+                    response, tool_calls = agent.chat(prompt)
+                    print(f"[HANDLE_PROMPT] agent.chat() completed successfully on first attempt")
+                    print(f"[HANDLE_PROMPT] Response length: {len(response) if response else 0}")
+                    print(f"[HANDLE_PROMPT] Tool calls: {len(tool_calls) if tool_calls else 0}")
+                    
+                    # Validate response before adding to chat
+                    if response is None:
+                        response = "No response generated."
+                    elif len(str(response)) > 50000:  # Limit response length
+                        response = str(response)[:50000] + "\n\n[Response truncated due to length...]"
+                    
+                    # Add assistant response via ChatManager
+                    chat_manager.add_message("assistant", response, tool_calls)
+                    print("[HANDLE_PROMPT] Successfully added response to chat - exiting")
+                    return  # Success, exit the function
+                    
+                except KeyboardInterrupt:
+                    # Handle user cancellation gracefully
+                    chat_manager.add_message("assistant", "⏹️ Request was cancelled by user.")
+                    print("[HANDLE_PROMPT] KeyboardInterrupt - exiting")
+                    return
+                    
+                except MemoryError:
+                    # Handle memory issues
+                    chat_manager.add_message("assistant", "❌ Memory error: Response too large to process. Please try a simpler query.")
+                    print("[HANDLE_PROMPT] MemoryError - exiting")
+                    return
+                    
+                except Exception as e:
+                    error_msg = str(e)
+                    print(f"[HANDLE_PROMPT] Exception on first attempt: {type(e).__name__}")
+                    print(f"[HANDLE_PROMPT] Error message: {error_msg}")
+                    print(f"[HANDLE_PROMPT] Full traceback:")
+                    import traceback
+                    traceback.print_exc()
+                    
+                    # Check for tool-specific errors that shouldn't retry
+                    if any(term in error_msg.lower() for term in [
+                        "search", "tool", "invalid input", "validation", 
+                        "parsing", "encoding", "unicode", "decode"
+                    ]):
+                        # Tool-specific error - don't retry, just report
+                        safe_error_msg = f"Tool error: {error_msg[:500]}..." if len(error_msg) > 500 else f"Tool error: {error_msg}"
+                        chat_manager.add_message("assistant", safe_error_msg)
+                        print("[HANDLE_PROMPT] Tool-specific error - no retry, exiting")
+                        return
+                    
+                    # Check if it's a retryable error
+                    if ("InternalServerError" in error_msg or 
+                        "500" in error_msg or 
+                        "API" in error_msg or 
+                        "api" in error_msg or
+                        "rate" in error_msg.lower() or
+                        "timeout" in error_msg.lower()):
+                        
+                        print(f"[HANDLE_PROMPT] Retryable error detected: InternalServerError={('InternalServerError' in error_msg)}, 500={('500' in error_msg)}")
+                        
+                        if attempt < max_retries:
+                            # Calculate delay for next attempt
+                            delay = base_delay * (2 ** attempt)  # Exponential backoff
+                            print(f"[HANDLE_PROMPT] Will retry in {delay} seconds")
+                            st.warning(f"⚠️ API error occurred. Retrying in {delay:.0f} seconds... (Attempt {attempt + 1}/{max_retries})")
+                            
+                            # Show countdown timer
+                            countdown_placeholder = st.empty()
+                            for remaining in range(int(delay), 0, -1):
+                                countdown_placeholder.info(f"🔄 Retrying in {remaining} seconds...")
+                                time.sleep(1)
+                            countdown_placeholder.empty()
+                            print("[HANDLE_PROMPT] Continuing to next attempt")
+                            continue
+                        else:
+                            # Final failure after all retries
+                            final_error_msg = f"❌ Failed after {max_retries} attempts. Last error: {error_msg[:500]}..."
+                            chat_manager.add_message("assistant", final_error_msg)
+                            print("[HANDLE_PROMPT] All retries exhausted - exiting")
+                            return
+                    else:
+                        # Non-retryable error - truncate for safety
+                        safe_error_msg = error_msg[:1000] + "..." if len(error_msg) > 1000 else error_msg
+                        full_error_msg = f"Error: {safe_error_msg}"
+                        chat_manager.add_message("assistant", full_error_msg)
+                        print("[HANDLE_PROMPT] Non-retryable error - exiting")
+                        return
+        else:
+            # Retry attempts
+            with st.spinner(f"🔄 Retrying... (Attempt {attempt + 1}/{max_retries + 1})"):
+                try:
+                    response, tool_calls = agent.chat(prompt)
+                    
+                    # Validate response before adding to chat
+                    if response is None:
+                        response = "No response generated."
+                    elif len(str(response)) > 50000:  # Limit response length
+                        response = str(response)[:50000] + "\n\n[Response truncated due to length...]"
+                    
+                    # Add assistant response via ChatManager
+                    chat_manager.add_message("assistant", response, tool_calls)
+                    st.success(f"✅ Success on attempt {attempt + 1}!")
+                    return  # Success, exit the function
+                    
+                except KeyboardInterrupt:
+                    # Handle user cancellation gracefully
+                    chat_manager.add_message("assistant", "⏹️ Request was cancelled by user.")
+                    return
+                    
+                except MemoryError:
+                    # Handle memory issues
+                    chat_manager.add_message("assistant", "❌ Memory error: Response too large to process. Please try a simpler query.")
+                    return
+                    
+                except Exception as e:
+                    error_msg = str(e)
+                    
+                    # Check for tool-specific errors that shouldn't retry
+                    if any(term in error_msg.lower() for term in [
+                        "search", "tool", "invalid input", "validation", 
+                        "parsing", "encoding", "unicode", "decode"
+                    ]):
+                        # Tool-specific error - don't retry, just report
+                        safe_error_msg = f"Tool error: {error_msg[:500]}..." if len(error_msg) > 500 else f"Tool error: {error_msg}"
+                        chat_manager.add_message("assistant", safe_error_msg)
+                        return
+                    
+                    # Check if it's a retryable error
+                    if ("InternalServerError" in error_msg or 
+                        "500" in error_msg or 
+                        "API" in error_msg or 
+                        "api" in error_msg or
+                        "rate" in error_msg.lower() or
+                        "timeout" in error_msg.lower()):
+                        
+                        if attempt < max_retries:
+                            # Calculate delay for next attempt
+                            delay = base_delay * (2 ** attempt)  # Exponential backoff
+                            st.warning(f"⚠️ Attempt {attempt + 1} failed. Retrying in {delay:.0f} seconds...")
+                            
+                            # Show countdown timer
+                            countdown_placeholder = st.empty()
+                            for remaining in range(int(delay), 0, -1):
+                                countdown_placeholder.info(f"🔄 Retrying in {remaining} seconds...")
+                                time.sleep(1)
+                            countdown_placeholder.empty()
+                            continue
+                        else:
+                            # Final failure after all retries
+                            final_error_msg = f"❌ Failed after {max_retries} attempts. Last error: {error_msg[:500]}..."
+                            chat_manager.add_message("assistant", final_error_msg)
+                            return
+                    else:
+                        # Non-retryable error - truncate for safety
+                        safe_error_msg = error_msg[:1000] + "..." if len(error_msg) > 1000 else error_msg
+                        full_error_msg = f"Error: {safe_error_msg}"
+                        chat_manager.add_message("assistant", full_error_msg)
+                        return
 
 
 def main():

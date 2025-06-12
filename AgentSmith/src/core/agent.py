@@ -5,6 +5,7 @@ from langchain.agents import AgentExecutor, create_tool_calling_agent
 from langchain.memory import ConversationBufferMemory
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 import logging
+import time
 from datetime import datetime
 
 from .config import MODEL_CONFIGS, AGENT_CONFIG
@@ -59,13 +60,22 @@ class LangChainAgent:
     
     def _create_system_message(self) -> str:
         """Create the system message"""
+        logger.info("[CREATE_SYSTEM_MESSAGE] Starting system message creation")
+        
         # Get tool descriptions
-        tool_descriptions = "\n".join([f"- {tool.name}: {tool.description}" for tool in self.tools])
+        try:
+            logger.info(f"[CREATE_SYSTEM_MESSAGE] Processing {len(self.tools)} tools")
+            tool_descriptions = "\n".join([f"- {tool.name}: {tool.description}" for tool in self.tools])
+            logger.info(f"[CREATE_SYSTEM_MESSAGE] Tool descriptions length: {len(tool_descriptions)}")
+        except Exception as tool_e:
+            logger.error(f"[CREATE_SYSTEM_MESSAGE] Error processing tools: {tool_e}")
+            tool_descriptions = "Error loading tool descriptions"
         
         # Get current date and time
         current_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        logger.info(f"[CREATE_SYSTEM_MESSAGE] Current time: {current_time}")
         
-        return f"""You are a highly capable AI assistant powered by {self.model_config['vendor']} {self.model_config['display_name']}. Your primary goal is to help users accomplish their tasks efficiently and effectively.
+        system_message = f"""You are a highly capable AI assistant powered by {self.model_config['vendor']} {self.model_config['display_name']}. Your primary goal is to help users accomplish their tasks efficiently and effectively.
 
 Current Date and Time: {current_time}
 
@@ -103,6 +113,9 @@ Remember to:
 - Provide clear explanations for your actions
 - Stay focused on the user's goals
 """
+        
+        logger.info(f"[CREATE_SYSTEM_MESSAGE] Final system message length: {len(system_message)}")
+        return system_message
     
     def _create_agent(self):
         """Create the agent executor"""
@@ -129,16 +142,86 @@ Remember to:
     
     def chat(self, message: str) -> Tuple[str, List[Dict[str, Any]]]:
         """Chat with the agent and return response with tool usage info"""
+        logger.info(f"[AGENT_CHAT] Starting chat with message length: {len(message)}")
+        logger.info(f"[AGENT_CHAT] Model: {self.model_config['vendor']} {self.model_config['display_name']}")
+        logger.info(f"[AGENT_CHAT] LLM Type: {self.llm_type}")
+        logger.info(f"[AGENT_CHAT] Model ID: {self.model_id}")
+        
+        # Log the first 200 characters of the message for debugging
+        logger.info(f"[AGENT_CHAT] Message preview: {message[:200]}...")
+        
+        # Log memory state
         try:
-            response = self.agent_executor.invoke({"input": message})
-            output_text, tool_calls = parse_llm_output(response, self.llm_type)
-            return output_text, tool_calls
-        except Exception as e:
-            error_msg = str(e)
-            if "API" in error_msg or "api" in error_msg:
-                return f"API connection error. Please check your {self.model_config['vendor']} API key.", []
-            else:
-                return f"Error: {error_msg}", []
+            memory_messages = self.memory.chat_memory.messages
+            logger.info(f"[AGENT_CHAT] Memory has {len(memory_messages)} messages")
+        except Exception as mem_e:
+            logger.warning(f"[AGENT_CHAT] Could not access memory: {mem_e}")
+        
+        # Log tools available
+        logger.info(f"[AGENT_CHAT] Available tools: {len(self.tools)}")
+        
+        # Retry configuration for Google API errors
+        max_retries = 3
+        base_delay = 2  # seconds
+        backoff_multiplier = 2
+        
+        for attempt in range(max_retries + 1):
+            try:
+                if attempt > 0:
+                    delay = base_delay * (backoff_multiplier ** (attempt - 1))
+                    logger.info(f"[AGENT_CHAT] Retry attempt {attempt}/{max_retries} after {delay}s delay...")
+                    time.sleep(delay)
+                
+                logger.info("[AGENT_CHAT] Calling agent_executor.invoke...")
+                response = self.agent_executor.invoke({"input": message})
+                logger.info("[AGENT_CHAT] agent_executor.invoke completed successfully")
+                logger.info(f"[AGENT_CHAT] Response keys: {list(response.keys()) if isinstance(response, dict) else 'Not a dict'}")
+                
+                logger.info("[AGENT_CHAT] Parsing LLM output...")
+                output_text, tool_calls = parse_llm_output(response, self.llm_type)
+                logger.info(f"[AGENT_CHAT] Parsed output length: {len(output_text) if output_text else 0}")
+                logger.info(f"[AGENT_CHAT] Tool calls count: {len(tool_calls) if tool_calls else 0}")
+                
+                return output_text, tool_calls
+                
+            except Exception as e:
+                error_msg = str(e)
+                error_type = type(e).__name__
+                logger.error(f"[AGENT_CHAT] Exception occurred: {error_type}")
+                logger.error(f"[AGENT_CHAT] Error message: {error_msg}")
+                
+                # Check if this is a retryable Google API error
+                is_retryable = (
+                    "InternalServerError" in error_msg and "500" in error_msg
+                ) or (
+                    "google" in error_msg.lower() and any(term in error_msg for term in ["500", "timeout", "connection", "server"])
+                )
+                
+                if is_retryable and attempt < max_retries:
+                    logger.warning(f"[AGENT_CHAT] Retryable error detected on attempt {attempt + 1}/{max_retries + 1}")
+                    logger.warning(f"[AGENT_CHAT] Will retry in {base_delay * (backoff_multiplier ** attempt)}s...")
+                    continue
+                
+                # If we've exhausted retries or it's not a retryable error, handle it
+                logger.error("[AGENT_CHAT] Full traceback:", exc_info=True)
+                
+                # Log specific context about the error
+                if "InternalServerError" in error_msg:
+                    logger.error("[AGENT_CHAT] This is a Google API InternalServerError (500)")
+                    logger.error(f"[AGENT_CHAT] Current LLM instance: {type(self.llm)}")
+                    logger.error(f"[AGENT_CHAT] LLM model: {getattr(self.llm, 'model', 'N/A')}")
+                    logger.error(f"[AGENT_CHAT] LLM temperature: {getattr(self.llm, 'temperature', 'N/A')}")
+                    
+                    if attempt == max_retries:
+                        return "Error: Google API is experiencing issues. Please try again in a few moments.", []
+                
+                if "API" in error_msg or "api" in error_msg:
+                    return f"API connection error. Please check your {self.model_config['vendor']} API key.", []
+                else:
+                    return f"Error: {error_msg}", []
+        
+        # This should never be reached, but just in case
+        return "Error: Maximum retries exceeded.", []
     
     def clear_memory(self):
         """Clear the conversation memory"""
