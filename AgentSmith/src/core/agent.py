@@ -1,9 +1,10 @@
 """Core agent class that integrates all components"""
 
 from typing import Dict, Any, List, Tuple
-from langchain.agents import AgentExecutor, create_tool_calling_agent
+from langchain.agents import AgentExecutor, create_tool_calling_agent, create_react_agent
 from langchain.memory import ConversationBufferMemory
-from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
+from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder, PromptTemplate
+from langchain import hub
 import logging
 import time
 from datetime import datetime
@@ -50,10 +51,10 @@ class LangChainAgent:
         # Create agent with system message
         self.agent_executor = self._create_agent()
         
-        # Add system message to memory after agent creation
-        self.memory.chat_memory.add_message(
-            {"role": "system", "content": self.system_message}
-        )
+        # Add system message to memory after agent creation (for non-ReAct agents)
+        if self.llm_type != "together":
+            from langchain_core.messages import SystemMessage
+            self.memory.chat_memory.add_message(SystemMessage(content=self.system_message))
         
         # Note: System message is only passed to the agent and stored in memory
         # It is not displayed in the chat interface
@@ -119,16 +120,49 @@ Remember to:
     
     def _create_agent(self):
         """Create the agent executor"""
-        # Create prompt template with system message
-        prompt = ChatPromptTemplate.from_messages([
-            ("system", self.system_message),
-            MessagesPlaceholder(variable_name="chat_history", optional=True),
-            ("human", "{input}"),
-            MessagesPlaceholder(variable_name="agent_scratchpad"),
-        ])
-        
-        # Create agent with the prompt
-        agent = create_tool_calling_agent(self.llm, self.tools, prompt)
+        # Choose agent type based on model
+        if self.llm_type == "together":
+            # Together AI models work better with ReAct agents
+            # Get the ReAct prompt from hub or create a custom one
+            try:
+                prompt = hub.pull("hwchase17/react")
+            except Exception:
+                # Fallback to a custom ReAct prompt if hub is not available
+                template = """Answer the following questions as best you can. You have access to the following tools:
+
+{tools}
+
+Use the following format:
+
+Question: the input question you must answer
+Thought: you should always think about what to do
+Action: the action to take, should be one of [{tool_names}]
+Action Input: the input to the action
+Observation: the result of the action
+... (this Thought/Action/Action Input/Observation can repeat N times)
+Thought: I now know the final answer
+Final Answer: the final answer to the original input question
+
+Begin!
+
+Question: {input}
+Thought:{agent_scratchpad}"""
+                
+                prompt = PromptTemplate.from_template(template)
+            
+            # Create ReAct agent
+            agent = create_react_agent(self.llm, self.tools, prompt)
+        else:
+            # Other models (OpenAI, Anthropic, Google) use tool calling agents
+            prompt = ChatPromptTemplate.from_messages([
+                ("system", self.system_message),
+                MessagesPlaceholder(variable_name="chat_history", optional=True),
+                ("human", "{input}"),
+                MessagesPlaceholder(variable_name="agent_scratchpad"),
+            ])
+            
+            # Create tool calling agent
+            agent = create_tool_calling_agent(self.llm, self.tools, prompt)
         
         # Create agent executor with configuration
         agent_executor = AgentExecutor(

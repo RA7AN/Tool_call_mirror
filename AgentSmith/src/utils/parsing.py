@@ -50,16 +50,34 @@ def extract_unparsed_tool_calls(text: str) -> List[Dict[str, Any]]:
     matches = re.findall(python_pattern, text, re.DOTALL)
     
     for match in matches:
-        # Extract function name and arguments
-        func_match = re.match(r'(\w+)\((.*?)\)', match.strip())
+        match = match.strip()
+        func_name = None
+        args_str = None
+        
+        # Try different patterns for function calls
+        # Pattern 1: function_name(parameter="value")
+        func_match = re.match(r'(\w+)\s*\([^)]*=\s*["\']([^"\']*)["\'][^)]*\)', match)
         if func_match:
             func_name = func_match.group(1)
-            args_str = func_match.group(2).strip('"\'')
-            
+            args_str = func_match.group(2)
+        else:
+            # Pattern 2: function_name("argument") or function_name "argument"
+            func_match = re.match(r'(\w+)(?:\s*\(\s*|\s+)"([^"]*)"', match)
+            if func_match:
+                func_name = func_match.group(1)
+                args_str = func_match.group(2)
+            else:
+                # Pattern 3: function_name(argument) - no quotes
+                func_match = re.match(r'(\w+)\s*\(\s*([^)]*)\s*\)', match)
+                if func_match:
+                    func_name = func_match.group(1)
+                    args_str = func_match.group(2).strip()
+        
+        if func_name:
             tool_calls.append({
                 "type": "unparsed_tool_call",
                 "tool": func_name,
-                "parameters": {"input": args_str},
+                "parameters": {"input": args_str or ""},
                 "timestamp": datetime.now().isoformat(),
                 "status": "failed_to_execute"
             })
@@ -113,11 +131,42 @@ def parse_llm_output(response: Dict[str, Any], llm_type: str) -> Tuple[str, List
             python_matches = re.findall(python_pattern, output_text, re.DOTALL)
             
             for match in python_matches:
-                # Extract function name and arguments
-                func_match = re.match(r'(\w+)\s+"([^"]+)"', match.strip())
+                match = match.strip()
+                
+                # Try different patterns for function calls
+                # Pattern 1: function_name(parameter="value")
+                func_match = re.match(r'(\w+)\s*\([^)]*=\s*["\']([^"\']*)["\'][^)]*\)', match)
                 if func_match:
                     func_name = func_match.group(1)
                     args_str = func_match.group(2)
+                    
+                    tool_calls.append({
+                        "type": "tool_call",
+                        "tool": func_name,
+                        "parameters": {"input": args_str},
+                        "timestamp": datetime.now().isoformat()
+                    })
+                    continue
+                
+                # Pattern 2: function_name("argument") or function_name "argument"
+                func_match = re.match(r'(\w+)(?:\s*\(\s*|\s+)"([^"]*)"', match)
+                if func_match:
+                    func_name = func_match.group(1)
+                    args_str = func_match.group(2)
+                    
+                    tool_calls.append({
+                        "type": "tool_call",
+                        "tool": func_name,
+                        "parameters": {"input": args_str},
+                        "timestamp": datetime.now().isoformat()
+                    })
+                    continue
+                
+                # Pattern 3: function_name(argument) - no quotes
+                func_match = re.match(r'(\w+)\s*\(\s*([^)]*)\s*\)', match)
+                if func_match:
+                    func_name = func_match.group(1)
+                    args_str = func_match.group(2).strip()
                     
                     tool_calls.append({
                         "type": "tool_call",
@@ -203,16 +252,34 @@ def parse_llama_maverick_tool_calls(text: str) -> List[Dict[str, Any]]:
     matches = re.findall(python_pattern, text, re.DOTALL)
     
     for match in matches:
-        # Extract function name and arguments
-        func_match = re.match(r'(\w+)\((.*?)\)', match.strip())
+        match = match.strip()
+        func_name = None
+        args_str = None
+        
+        # Try different patterns for function calls
+        # Pattern 1: function_name(parameter="value")
+        func_match = re.match(r'(\w+)\s*\([^)]*=\s*["\']([^"\']*)["\'][^)]*\)', match)
         if func_match:
             func_name = func_match.group(1)
-            args_str = func_match.group(2).strip('"\'')
-            
+            args_str = func_match.group(2)
+        else:
+            # Pattern 2: function_name("argument") or function_name "argument"
+            func_match = re.match(r'(\w+)(?:\s*\(\s*|\s+)"([^"]*)"', match)
+            if func_match:
+                func_name = func_match.group(1)
+                args_str = func_match.group(2)
+            else:
+                # Pattern 3: function_name(argument) - no quotes
+                func_match = re.match(r'(\w+)\s*\(\s*([^)]*)\s*\)', match)
+                if func_match:
+                    func_name = func_match.group(1)
+                    args_str = func_match.group(2).strip()
+        
+        if func_name:
             tool_calls.append({
                 "type": "tool_call",
                 "tool": func_name,
-                "parameters": {"input": args_str},
+                "parameters": {"input": args_str or ""},
                 "timestamp": datetime.now().isoformat()
             })
     
