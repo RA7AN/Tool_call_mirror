@@ -39,12 +39,25 @@ class ToolRegistry:
         tools = []
         for tool_class in cls._tools.values():
             tool_instance = tool_class()
-            langchain_tool = Tool(
-                name=tool_instance.name,
-                description=tool_instance.description,
-                func=tool_instance.run
-            )
-            tools.append(langchain_tool)
+            
+            # Look for StructuredTool wrapper in the instance
+            structured_tool = None
+            for attr_name in dir(tool_instance):
+                attr = getattr(tool_instance, attr_name)
+                if isinstance(attr, Tool) and hasattr(attr, 'args_schema'):
+                    structured_tool = attr
+                    break
+            
+            if structured_tool:
+                tools.append(structured_tool)
+            else:
+                # Fall back to base Tool if no StructuredTool wrapper found
+                langchain_tool = Tool(
+                    name=tool_instance.name,
+                    description=tool_instance.description,
+                    func=tool_instance.run
+                )
+                tools.append(langchain_tool)
         return tools
     
     @classmethod

@@ -16,17 +16,44 @@ from .registry import register_tool
 class GooglePlacesInput(BaseModel):
     """Input schema for GooglePlacesTool."""
     search_type: str = Field(
+        default="search",
         description="The type of search to perform. Must be one of: 'search', 'details', 'reviews', 'photos', or 'distance'.",
-        pattern="^(search|details|reviews|photos|distance)$"  # Ensures only allowed values
+        pattern="^(search|details|reviews|photos|distance)$"
     )
     query: str = Field(
-        description="The primary term for the search (e.g., 'restaurants', 'Eiffel Tower'). For 'distance', this is the origin.",
+        description="The primary search term (e.g., 'restaurants', 'fitness events', 'Eiffel Tower'). For 'distance', this is the origin.",
         min_length=1
     )
     location: Optional[str] = Field(
-        None,
-        description="Optional: A geographical context or second location. For 'search', it narrows results (e.g., 'London'). For 'distance', it is the destination."
+        default=None,
+        description="Optional: A geographical context or second location. For 'search', it narrows results (e.g., 'Austin, Texas'). For 'distance', it is the destination."
     )
+
+
+def google_places_function(search_type: str = "search", query: str = "", location: Optional[str] = None) -> str:
+    """
+    Search for places and businesses using Google Places API.
+    
+    Args:
+        search_type: Type of search ('search', 'details', 'reviews', 'photos', 'distance')
+        query: Search term or place name
+        location: Optional location context
+    
+    Returns:
+        Formatted string with search results
+    """
+    tool = GooglePlacesTool()
+    
+    # Create structured input
+    params = {
+        "search_type": search_type,
+        "query": query,
+        "location": location
+    }
+    
+    # Execute the tool
+    result = tool._execute(params)
+    return tool.postprocess(result)
 
 
 @register_tool
@@ -41,14 +68,20 @@ class GooglePlacesTool(BaseTool):
             self.gmaps = googlemaps.Client(key=self.api_key)
         else:
             print("[GooglePlacesTool] GOOGLE_PLACES_API_KEY environment variable not set.")
+        
+        # Create the StructuredTool wrapper
+        self.google_places = StructuredTool.from_function(
+            func=google_places_function,
+            name="google_places",
+            description="Search for places and businesses using Google Places API. Supports different search types: 'search' (default), 'details', 'reviews', 'photos', or 'distance'. For fitness events, gyms, classes, etc., use search_type='search' with descriptive query and location.",
+            args_schema=GooglePlacesInput
+        )
     
     @property
     def metadata(self) -> ToolMetadata:
         return ToolMetadata(
             name="google_places",
-            description="Search for places and businesses using text queries. Get details, reviews, photos, and calculate distances. "
-                       "Use 'search_type' for the operation ('search', 'details', 'reviews', 'photos', 'distance'), "
-                       "and provide 'query' and optionally 'location'.",
+            description="Search for places and businesses using text queries. Get details, reviews, photos, and calculate distances.",
             category="location",
             version="1.3.0",
             author="System",
@@ -61,94 +94,12 @@ class GooglePlacesTool(BaseTool):
         """Validate input format."""
         if not self.gmaps:
             return False
-        
-        # Accept any non-empty input
-        return bool(str(input_data).strip())
-    
-    def preprocess(self, input_data: Any) -> Dict[str, Any]:
-        """Parse the input with better handling for multiple arguments."""
-        # Convert input to string first
-        input_str = self._convert_to_string(input_data)
-        
-        # Check if it's a structured command
-        if '|' in input_str:
-            parts = [p.strip() for p in input_str.split('|', 2)]
-            search_type = parts[0].lower()
-            query = parts[1] if len(parts) > 1 else ""
-            location = parts[2] if len(parts) > 2 else None
-        else:
-            # Natural language parsing
-            input_lower = input_str.lower()
-            
-            # Handle special cases
-            if "distance" in input_lower or "how far" in input_lower:
-                search_type = "distance"
-                # Try to extract origin and destination
-                parts = input_str.split(" to ", 1)
-                if len(parts) == 2:
-                    query = parts[0].strip()
-                    location = parts[1].strip()
-                else:
-                    query = input_str
-                    location = None
-            elif "photos" in input_lower or "pictures" in input_lower:
-                search_type = "photos"
-                query = input_str
-                location = None
-            elif "reviews" in input_lower:
-                search_type = "reviews"
-                query = input_str
-                location = None
-            elif "details" in input_lower or "information" in input_lower:
-                search_type = "details"
-                query = input_str
-                location = None
-            else:
-                search_type = "search"
-                query = input_str
-                location = None
-        
-        return {
-            "search_type": search_type,
-            "query": query,
-            "location": location
-        }
-    
-    def _convert_to_string(self, input_data: Any) -> str:
-        """Convert various input formats to string."""
-        if isinstance(input_data, dict):
-            # Handle dict with multiple keys/values
-            if len(input_data) > 1:
-                # Multiple arguments passed - try to intelligently combine them
-                parts = []
-                for key, value in input_data.items():
-                    if not key.startswith("_") and not key.startswith("__"):
-                        parts.append(str(value))
-                return " ".join(parts)
-            elif "__arg1" in input_data:
-                return str(input_data["__arg1"])
-            else:
-                # Get the first value
-                values = list(input_data.values())
-                return str(values[0]) if values else ""
-        elif isinstance(input_data, (list, tuple)):
-            # Multiple arguments as list/tuple
-            return " ".join(str(item) for item in input_data)
-        else:
-            return str(input_data).strip()
-    
-    def run(self, input_data: Union[str, Dict[str, Any]]) -> str:
-        """Override run to handle LangChain's argument format."""
-        # Convert input to string using our robust converter
-        input_str = self._convert_to_string(input_data)
-        
-        # Now process as normal through the parent class
-        return super().run(input_str)
+        return True
     
     def _get_place_photos(self, place_id: str, max_photos: int = 3) -> List[str]:
         """Get photo URLs for a place."""
         try:
-            place = self.gmaps.place(place_id, fields=['photos'])
+            place = self.gmaps.place(place_id, fields=['photo'])
             photos = []
             
             photo_refs = place.get('result', {}).get('photos', [])[:max_photos]
@@ -199,18 +150,17 @@ class GooglePlacesTool(BaseTool):
             }
         
         try:
-            # Handle both single string input and structured input
+            # Handle both string and dictionary inputs
             if isinstance(params, str):
-                # Single string input - parse it
-                parsed = self.preprocess(params)
-                search_type = parsed["search_type"]
-                query = parsed["query"]
-                location = parsed["location"]
-            else:
-                # Structured input
-                search_type = params.get("search_type", "").lower()
-                query = params.get("query", "")
-                location = params.get("location")
+                params = {
+                    "search_type": "search",
+                    "query": params,
+                    "location": None
+                }
+            
+            search_type = params.get("search_type", "search").lower()
+            query = params.get("query", "")
+            location = params.get("location")
             
             print(f"[GooglePlacesTool] Search type: {search_type}, Query: {query}, Location: {location}")
             
@@ -221,7 +171,7 @@ class GooglePlacesTool(BaseTool):
                 else:
                     full_query = query
                 
-                # Use simple text search instead of nearby search
+                # Use simple text search
                 results = self.gmaps.places(query=full_query)
                 
                 places = []
@@ -235,7 +185,7 @@ class GooglePlacesTool(BaseTool):
                         "open_now": self._get_open_status(place),
                         "types": place.get('types', [])[:3],
                         "place_id": place.get('place_id'),
-                        "photos": self._get_place_photos(place.get('place_id'))[:1]  # Get 1 photo for search results
+                        "photos": self._get_place_photos(place.get('place_id'))[:1] if place.get('place_id') else []
                     }
                     places.append(place_info)
                 
@@ -351,7 +301,7 @@ class GooglePlacesTool(BaseTool):
                 if not location:
                     return {
                         "status": "error",
-                        "message": "Distance calculation requires both origin and destination. Format: 'distance | origin | destination'"
+                        "message": "Distance calculation requires both origin and destination."
                     }
                 
                 print(f"[GooglePlacesTool] Calculating distance from '{query}' to '{location}'")
@@ -370,40 +320,9 @@ class GooglePlacesTool(BaseTool):
                     }
             
             else:
-                # Treat any unknown search type as a general search
-                print(f"[GooglePlacesTool] Unknown search type '{search_type}', treating as general search")
-                
-                if location:
-                    # If search_type is actually a category, use it as part of the query
-                    full_query = f"{search_type} {query} {location}"
-                else:
-                    full_query = f"{search_type} {query}"
-                
-                # Use simple text search
-                results = self.gmaps.places(query=full_query)
-                
-                places = []
-                for place in results.get('results', [])[:5]:  # Top 5 results
-                    place_info = {
-                        "name": place.get('name'),
-                        "address": place.get('vicinity', place.get('formatted_address', 'N/A')),
-                        "rating": place.get('rating', 'N/A'),
-                        "user_ratings": place.get('user_ratings_total', 0),
-                        "price_level": self._get_price_level(place.get('price_level')),
-                        "open_now": self._get_open_status(place),
-                        "types": place.get('types', [])[:3],
-                        "place_id": place.get('place_id'),
-                        "photos": self._get_place_photos(place.get('place_id'))[:1]
-                    }
-                    places.append(place_info)
-                
                 return {
-                    "status": "success",
-                    "search_type": "search",
-                    "query": f"{search_type} {query}",
-                    "location": location or "Not specified",
-                    "results_count": len(places),
-                    "places": places
+                    "status": "error",
+                    "message": f"Unknown search type: {search_type}. Use 'search', 'details', 'reviews', 'photos', or 'distance'."
                 }
                 
         except googlemaps.exceptions.ApiError as e:
@@ -449,7 +368,7 @@ class GooglePlacesTool(BaseTool):
         
         output = []
         
-        if result["search_type"] in ["nearby", "search"]:
+        if result["search_type"] == "search":
             output.append(f"📍 Found {result['results_count']} places for '{result['query']}'")
             if result["location"] != "Not specified":
                 output.append(f"Near: {result['location']}")
@@ -514,12 +433,3 @@ class GooglePlacesTool(BaseTool):
             output.append(f"Duration: {info['duration']} ({info['duration_value']} seconds)")
         
         return "\n".join(output)
-
-
-# Create structured tool
-google_places = StructuredTool.from_function(
-    func=GooglePlacesTool()._execute,
-    name="google_places",
-    description="Search for places and businesses using text queries. Get details, reviews, photos, and calculate distances. Format: 'search_type | query | location'",
-    args_schema=GooglePlacesInput
-)

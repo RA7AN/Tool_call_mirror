@@ -47,10 +47,17 @@ class LLMFactory:
                 )
             
             elif llm_type == "gemini":
+                print(f"[Gemini] Initializing with model: {model_id}")
+                print(f"[Gemini] API Key length: {len(api_key)}")
+                print(f"[Gemini] Temperature: {temperature}")
+                
+                # Add retry configuration
                 return ChatGoogleGenerativeAI(
                     model=model_id,
                     google_api_key=api_key,
-                    temperature=temperature
+                    temperature=temperature,
+                    max_retries=3,
+                    timeout=30
                 )
             
             elif llm_type == "together":
@@ -67,4 +74,7 @@ class LLMFactory:
                 raise ValueError(f"Unsupported LLM type: {llm_type}")
                 
         except Exception as e:
+            print(f"[LLMFactory] Error initializing {llm_type}: {str(e)}")
+            print(f"[LLMFactory] Model ID: {model_id}")
+            print(f"[LLMFactory] API Key present: {bool(api_key)}")
             raise Exception(f"Failed to initialize {llm_type} LLM: {str(e)}")
