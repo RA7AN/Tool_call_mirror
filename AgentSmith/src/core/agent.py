@@ -4,7 +4,6 @@ from typing import Dict, Any, List, Tuple
 from langchain.agents import AgentExecutor, create_tool_calling_agent, create_react_agent
 from langchain.memory import ConversationBufferMemory
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder, PromptTemplate
-from langchain import hub
 import logging
 import time
 from datetime import datetime
@@ -51,10 +50,10 @@ class LangChainAgent:
         # Create agent with system message
         self.agent_executor = self._create_agent()
         
-        # Add system message to memory after agent creation (for non-ReAct agents)
-        if self.llm_type != "together":
-            from langchain_core.messages import SystemMessage
-            self.memory.chat_memory.add_message(SystemMessage(content=self.system_message))
+        # Add system message to memory after agent creation for all agent types
+        # This ensures conversation continuity for both ReAct and tool-calling agents
+        from langchain_core.messages import SystemMessage
+        self.memory.chat_memory.add_message(SystemMessage(content=self.system_message))
         
         # Note: System message is only passed to the agent and stored in memory
         # It is not displayed in the chat interface
@@ -123,20 +122,23 @@ Remember to:
         # Choose agent type based on model
         if self.llm_type == "together":
             # Together AI models work better with ReAct agents
-            # Get the ReAct prompt from hub or create a custom one
-            try:
-                prompt = hub.pull("hwchase17/react")
-            except Exception:
-                # Fallback to a custom ReAct prompt if hub is not available
-                template = """Answer the following questions as best you can. You have access to the following tools:
+            # Create a custom ReAct prompt that includes conversation history
+            
+            # Create a custom ReAct prompt template that includes conversation history
+            template = """You are a highly capable AI assistant powered by {model_name}. Your primary goal is to help users accomplish their tasks efficiently and effectively.
 
-{tools}
+You have access to the following tools:
+
+{{tools}}
+
+Previous conversation history (if any):
+{{chat_history}}
 
 Use the following format:
 
 Question: the input question you must answer
-Thought: you should always think about what to do
-Action: the action to take, should be one of [{tool_names}]
+Thought: you should always think about what to do (consider the previous conversation context above if relevant - use it to understand references like "there", "it", "that", etc.)
+Action: the action to take, should be one of [{{tool_names}}]
 Action Input: the input to the action
 Observation: the result of the action
 ... (this Thought/Action/Action Input/Observation can repeat N times)
@@ -145,10 +147,14 @@ Final Answer: the final answer to the original input question
 
 Begin!
 
-Question: {input}
-Thought:{agent_scratchpad}"""
-                
-                prompt = PromptTemplate.from_template(template)
+Question: {{input}}
+Thought:{{agent_scratchpad}}""".format(model_name=f"{self.model_config['vendor']} {self.model_config['display_name']}")
+            
+            # Create custom prompt with chat_history input variable
+            prompt = PromptTemplate(
+                input_variables=["tools", "tool_names", "chat_history", "input", "agent_scratchpad"],
+                template=template
+            )
             
             # Create ReAct agent
             agent = create_react_agent(self.llm, self.tools, prompt)
@@ -210,7 +216,37 @@ Thought:{agent_scratchpad}"""
                     time.sleep(delay)
                 
                 logger.info("[AGENT_CHAT] Calling agent_executor.invoke...")
-                response = self.agent_executor.invoke({"input": message})
+                
+                # For Together AI models (ReAct agents), manually provide chat history
+                if self.llm_type == "together":
+                    # Format chat history for ReAct agent
+                    chat_history_str = ""
+                    if self.memory.chat_memory.messages:
+                        for msg in self.memory.chat_memory.messages:
+                            if hasattr(msg, 'type'):
+                                if msg.type == 'system':
+                                    continue  # Skip system messages in history
+                                elif msg.type == 'human':
+                                    chat_history_str += f"User: {msg.content}\n"
+                                elif msg.type == 'ai':
+                                    chat_history_str += f"Assistant: {msg.content}\n"
+                    
+                    # Add context note if there's chat history
+                    if chat_history_str.strip():
+                        chat_history_str = chat_history_str.strip() + "\n\nNote: Use this conversation context to understand any references in the current question."
+                    else:
+                        chat_history_str = "No previous conversation history."
+                    
+                    logger.info(f"[AGENT_CHAT] Formatted chat history for ReAct agent (length: {len(chat_history_str)})")
+                    
+                    # Invoke with explicit chat_history parameter for ReAct agents
+                    response = self.agent_executor.invoke({
+                        "input": message,
+                        "chat_history": chat_history_str
+                    })
+                else:
+                    # For other models (tool-calling agents), use default behavior
+                    response = self.agent_executor.invoke({"input": message})
                 logger.info("[AGENT_CHAT] agent_executor.invoke completed successfully")
                 logger.info(f"[AGENT_CHAT] Response keys: {list(response.keys()) if isinstance(response, dict) else 'Not a dict'}")
                 
