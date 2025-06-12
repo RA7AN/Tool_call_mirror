@@ -210,66 +210,6 @@ class CurrentTimeTool(BaseTool):
             }
     
     def postprocess(self, result: Dict[str, Any]) -> str:
-        """Format time data nicely."""
-        output = []
-        data = result["data"]
-        
-        if result["status"] == "partial":
-            output.append(f"⚠️ {result['message']}")
-            output.append("")
-        
-        # Main time display
-        if result["type"] == "location_time":
-            output.append(f"## 🌍 Current Time in {data['location']}")
-        elif result["type"] == "local_time":
-            output.append("## 🕐 Current Local Time")
-        else:
-            output.append("## 🌐 Current UTC Time")
-        
-        output.append("")
-        
-        # Large time display
-        output.append(f"# {data['time']}")
-        output.append(f"**{data['day_of_week']}, {data['date']}**")
-        output.append("")
-        
-        # Details table
-        output.append("| | |")
-        output.append("|---|---|")
-        output.append(f"| **Timezone** | {data['timezone']} |")
-        output.append(f"| **Offset** | {data['offset']} |")
-        output.append(f"| **UTC Time** | {data['utc_time'].strftime('%Y-%m-%d %H:%M:%S')} |")
-        
-        if data.get('is_dst') is not None:
-            dst_status = "Yes" if data['is_dst'] else "No"
-            output.append(f"| **Daylight Saving** | {dst_status} |")
-        
-        output.append(f"| **Unix Timestamp** | {data['unix_timestamp']} |")
-        
-        # Add comparison with other major cities if showing location time
-        if result["type"] == "location_time" and result["status"] == "success":
-            output.append("")
-            output.append("### 🌐 Time in Other Cities")
-            
-            # Show a few major city times
-            comparison_cities = {
-                "New York": "America/New_York",
-                "London": "Europe/London",
-                "Tokyo": "Asia/Tokyo",
-                "Sydney": "Australia/Sydney"
-            }
-            
-            # Remove the current location if it's in the comparison list
-            current_city = data['location'].lower()
-            comparison_cities = {k: v for k, v in comparison_cities.items() 
-                               if k.lower() != current_city}
-            
-            for city, tz_name in list(comparison_cities.items())[:4]:
-                try:
-                    tz = pytz.timezone(tz_name)
-                    city_time = datetime.now(tz)
-                    output.append(f"**{city}**: {city_time.strftime('%H:%M')} ({city_time.strftime('%a')})")
-                except:
-                    pass
-        
-        return "\n".join(output)
+        """Return raw JSON data for the LLM to format as needed."""
+        import json
+        return json.dumps(result, indent=2, default=str)

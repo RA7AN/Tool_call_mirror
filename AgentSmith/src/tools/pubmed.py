@@ -30,10 +30,13 @@ class PubMedTool(BaseTool):
         """Clean the search query."""
         return str(input_data).strip()
     
-    def _execute(self, query: str) -> str:
+    def _execute(self, input_data: str) -> str:
         """Execute the search."""
-        return self._search.run(query)
+        return self._search.run(input_data)
     
     def postprocess(self, result: Any) -> str:
+        """Return raw JSON data for the LLM to format as needed."""
+        import json
+        return json.dumps(result, indent=2)
         """Format search results."""
         return str(result)

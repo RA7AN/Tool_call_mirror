@@ -92,22 +92,12 @@ class SearchTool(BaseTool):
                 return f"Search error for query '{query}': {safe_error}"
     
     def postprocess(self, result: Any) -> str:
-        """Format and sanitize search results."""
-        if result is None:
-            return "No search results available."
+        """Return raw JSON data for the LLM to format as needed."""
+        import json
+        
+        # If result is already formatted text (like from DuckDuckGo), keep as is
+        if isinstance(result, str):
+            return result
             
-        result_str = str(result)
-        
-        # Limit result length to prevent memory issues
-        max_length = 4000  # Reasonable limit for search results
-        if len(result_str) > max_length:
-            result_str = result_str[:max_length] + "\n\n[Results truncated due to length...]"
-        
-        # Clean up problematic characters that might cause issues
-        result_str = re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]', '', result_str)
-        
-        # Ensure the result is properly formatted
-        if not result_str.strip():
-            return "Search completed but no readable results were returned."
-            
-        return result_str
+        # Otherwise convert to JSON
+        return json.dumps(result, indent=2, default=str)

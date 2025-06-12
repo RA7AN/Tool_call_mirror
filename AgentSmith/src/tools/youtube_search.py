@@ -198,24 +198,6 @@ class YouTubeSearchTool(BaseTool):
             }
     
     def postprocess(self, result: Dict[str, Any]) -> str:
-        """Format the result for display in a concise manner suitable for integration."""
-        if result["status"] == "error":
-            return f"No YouTube videos found for: {result.get('message', 'unknown error')}"
-        
-        if not result.get("videos"):
-            return f"No YouTube videos found for '{result['query']}'"
-        
-        # Very concise format for integration
-        videos = result["videos"][:5]  # Limit to top 5 for integration
-        
-        output = []
-        output.append(f"Relevant YouTube videos about '{result['query']}':")
-        
-        for video in videos:
-            title = video['title'][:60] + "..." if len(video['title']) > 60 else video['title']
-            # Include thumbnail image in markdown format
-            output.append(f"![{title}]({video['thumbnail']})")
-            output.append(f"• {title} - {video['url']}")
-            output.append("")  # Add blank line between videos
-        
-        return "\n".join(output)
+        """Return raw JSON data for the LLM to format as needed."""
+        import json
+        return json.dumps(result, indent=2)

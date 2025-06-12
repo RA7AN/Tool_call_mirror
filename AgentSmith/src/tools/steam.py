@@ -99,36 +99,6 @@ class SteamTool(BaseTool):
             return {}
     
     def postprocess(self, result: Any) -> str:
-        """Format the result for display."""
-        if isinstance(result, str):  # Error message
-            return result
-        
-        if not result:
-            return "No games found matching your search."
-        
-        formatted_results = []
-        for game in result:
-            details = game.get('details', {})
-            
-            output = f"**{game['name']}**\n"
-            output += f"App ID: {game['app_id']}\n"
-            
-            if details:
-                if 'short_description' in details:
-                    output += f"Description: {details['short_description'][:200]}...\n"
-                
-                if 'price_overview' in details:
-                    price_info = details['price_overview']
-                    output += f"Price: {price_info.get('final_formatted', 'N/A')}\n"
-                
-                if 'genres' in details:
-                    genres = [genre['description'] for genre in details['genres']]
-                    output += f"Genres: {', '.join(genres)}\n"
-                
-                if 'release_date' in details:
-                    output += f"Release Date: {details['release_date'].get('date', 'N/A')}\n"
-            
-            output += f"Steam URL: https://store.steampowered.com/app/{game['app_id']}\n"
-            formatted_results.append(output)
-        
-        return "\n" + "="*50 + "\n".join(formatted_results)
+        """Return raw JSON data for the LLM to format as needed."""
+        import json
+        return json.dumps(result, indent=2)

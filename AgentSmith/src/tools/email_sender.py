@@ -4,7 +4,7 @@ import os
 import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
-from typing import Any
+from typing import Any, Dict
 import re
 from datetime import datetime
 
@@ -50,7 +50,7 @@ class EmailSenderTool(BaseTool):
             "body": parts[2].strip()
         }
     
-    def _execute(self, email_data: dict) -> dict:
+    def _execute(self, input_data: dict) -> dict:
         """Send email using Gmail SMTP."""
         # Get credentials from environment
         app_password = os.getenv("EMAIL_API_KEY")
@@ -70,11 +70,11 @@ class EmailSenderTool(BaseTool):
             # Create message
             msg = MIMEMultipart()
             msg['From'] = sender_email
-            msg['To'] = email_data['to']
-            msg['Subject'] = email_data['subject']
+            msg['To'] = input_data['to']
+            msg['Subject'] = input_data['subject']
             
             # Add timestamp to body
-            body_with_footer = f"{email_data['body']}\n\n---\nSent via AgentSmith\n{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
+            body_with_footer = f"{input_data['body']}\n\n---\nSent via AgentSmith\n{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
             msg.attach(MIMEText(body_with_footer, 'plain'))
             
             # Gmail SMTP configuration
@@ -89,8 +89,8 @@ class EmailSenderTool(BaseTool):
             
             return {
                 "status": "success",
-                "to": email_data["to"],
-                "subject": email_data["subject"],
+                "to": input_data["to"],
+                "subject": input_data["subject"],
                 "from": sender_email,
                 "timestamp": datetime.now().isoformat()
             }
@@ -112,14 +112,6 @@ class EmailSenderTool(BaseTool):
             }
     
     def postprocess(self, result: dict) -> str:
-        """Format the email sending result."""
-        if result["status"] == "success":
-            return (
-                f"✅ Email sent successfully!\n"
-                f"To: {result['to']}\n"
-                f"Subject: {result['subject']}\n"
-                f"From: {result['from']}\n"
-                f"Time: {result['timestamp']}"
-            )
-        else:
-            return f"❌ Failed to send email: {result['message']}"
+        """Return raw JSON data for the LLM to format as needed."""
+        import json
+        return json.dumps(result, indent=2)

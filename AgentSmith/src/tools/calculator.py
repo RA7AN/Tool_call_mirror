@@ -42,7 +42,13 @@ class CalculatorTool(BaseTool):
         return result
     
     def postprocess(self, result: Any) -> str:
-        """Format the result nicely."""
+        """Return raw JSON data for the LLM to format as needed."""
+        import json
+        
+        # Format result as clean number for JSON
         if isinstance(result, float) and result.is_integer():
-            return f"Result: {int(result)}"
-        return f"Result: {result}"
+            result_value = int(result)
+        else:
+            result_value = result
+            
+        return json.dumps({"result": result_value}, indent=2)

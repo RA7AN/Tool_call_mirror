@@ -96,49 +96,6 @@ class ArxivPapersTool(BaseTool):
             }
     
     def postprocess(self, result: Dict[str, Any]) -> str:
-        """Format the result for display."""
-        if result["status"] == "error":
-            return f"❌ {result['message']}"
-        
-        if result["status"] == "no_results":
-            return f"📚 No ArXiv papers found for: '{result['query']}'\n\nTry different keywords or more specific scientific terms."
-        
-        output = []
-        output.append(f"## 📚 ArXiv Search Results")
-        output.append(f"**Query:** {result['query']}")
-        
-        if result.get("papers"):
-            output.append(f"**Found:** {result['count']} papers\n")
-            
-            for i, paper in enumerate(result["papers"], 1):
-                output.append(f"### {i}. {paper['title']}")
-                
-                if paper.get("authors"):
-                    output.append(f"**Authors:** {paper['authors']}")
-                
-                if paper.get("published"):
-                    output.append(f"**Published:** {paper['published']}")
-                
-                if paper.get("arxiv_id"):
-                    # Make links more prominent and add direct links
-                    output.append(f"**Links:**")
-                    output.append(f"- [View on ArXiv](https://arxiv.org/abs/{paper['arxiv_id']})")
-                
-                if paper.get("summary"):
-                    output.append(f"\n**Abstract:** {paper['summary']}")
-                
-                output.append("")
-        else:
-            # Show raw results if parsing failed
-            output.append("\n### Raw Results:")
-            output.append("```")
-            raw_text = result.get("raw_results", "")
-            if len(raw_text) > 2000:
-                raw_text = raw_text[:2000] + "\n...[truncated]..."
-            output.append(raw_text)
-            output.append("```")
-        
-        output.append("---")
-        output.append("*Source: ArXiv.org - Open access to 2+ million scholarly articles*")
-        
-        return "\n".join(output)
+        """Return raw JSON data for the LLM to format as needed."""
+        import json
+        return json.dumps(result, indent=2)

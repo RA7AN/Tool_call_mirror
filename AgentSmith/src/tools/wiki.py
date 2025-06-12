@@ -1,6 +1,6 @@
 from langchain_community.tools import WikipediaQueryRun
 from langchain_community.utilities import WikipediaAPIWrapper
-from typing import Any
+from typing import Any, Dict
 
 from .base import BaseTool, ToolMetadata
 from .registry import register_tool
@@ -51,6 +51,6 @@ class WikiTool(BaseTool):
         return self._search.run(input_data)
     
     def postprocess(self, result: Any) -> str:
-        """Format the result for display."""
-        # Format your result nicely
-        return str(result).strip() if result else "No results found."
+        """Return raw JSON data for the LLM to format as needed."""
+        import json
+        return json.dumps(result, indent=2)

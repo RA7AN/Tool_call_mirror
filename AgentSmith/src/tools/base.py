@@ -1,7 +1,7 @@
 """Base tool interface with metadata support."""
 
 from abc import ABC, abstractmethod
-from typing import Any, Dict, Optional, List
+from typing import Any, Optional, List
 from dataclasses import dataclass, field
 
 
@@ -48,8 +48,24 @@ class BaseTool(ABC):
         return input_data
     
     def postprocess(self, result: Any) -> str:
-        """Postprocess result before returning. Override if needed."""
-        return str(result)
+        """Postprocess result before returning. Now returns JSON by default."""
+        import json
+        
+        # If result is already a string and looks like an error message, keep it as is
+        if isinstance(result, str) and (result.startswith("Error") or result.startswith("❌")):
+            return result
+            
+        # Try to return as JSON, fallback to string for backwards compatibility
+        try:
+            if isinstance(result, (dict, list)):
+                return json.dumps(result, indent=2, default=str)
+            elif hasattr(result, '__dict__'):
+                return json.dumps(result.__dict__, indent=2, default=str)
+            else:
+                return json.dumps({"result": result}, indent=2, default=str)
+        except (TypeError, ValueError):
+            # If JSON serialization fails, fall back to string representation
+            return str(result)
     
     @abstractmethod
     def _execute(self, input_data: Any) -> Any:

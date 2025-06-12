@@ -213,33 +213,9 @@ class GitHubSearchTool(BaseTool):
         return extracted
     
     def postprocess(self, result: Any) -> str:
-        """
-        Convert structured result to human-readable format.
-        This method is now primarily for debugging/logging purposes.
-        The agent should work with the structured data from _execute.
-        """
-        if not result or not result.get("results"):
-            return "No results found."
-        
-        results = result["results"]
-        total_count = result.get("total_count", 0)
-        search_type = result.get("search_type", "items")
-        
-        output = [f"GitHub search returned {total_count:,} {search_type} (showing top {len(results)})"]
-        
-        for i, item in enumerate(results[:5], 1):  # Limit to top 5 for summary
-            if search_type == "repositories":
-                output.append(f"{i}. {item['name']} ({item['stars']:,} ⭐) - {item.get('description', 'No description')[:100]}...")
-            elif search_type == "users":
-                output.append(f"{i}. {item['username']} - {item.get('bio', 'No bio')[:100]}...")
-            else:
-                name = item.get('name') or item.get('title') or 'Unknown'
-                output.append(f"{i}. {name}")
-        
-        if len(results) > 5:
-            output.append(f"... and {len(results) - 5} more results")
-        
-        return "\n".join(output)
+        """Return raw JSON data for the LLM to format as needed."""
+        import json
+        return json.dumps(result, indent=2)
     
     def verify_token(self):
         """Verify the GitHub API token by calling the /user endpoint."""

@@ -336,52 +336,6 @@ class YouTubeSummarizerTool(BaseTool):
         }
     
     def postprocess(self, result: Dict[str, Any]) -> str:
-        """Format the result for display."""
-        if result["status"] == "error":
-            output = [f"❌ {result['message']}"]
-            
-            if result.get("suggestions"):
-                output.append("\n💡 **Suggestions:**")
-                for suggestion in result["suggestions"]:
-                    output.append(f"• {suggestion}")
-            
-            if result.get("video_info"):
-                output.append(f"\n**Video:** {result['video_info']['title']}")
-                output.append(f"**URL:** {result.get('video_url', 'N/A')}")
-            
-            return "\n".join(output)
-        
-        output = []
-        video_info = result["video_info"]
-        
-        # Header with video info
-        output.append(f"## 📹 YouTube Video Transcript Retrieved\n")
-        output.append(f"**Title:** {video_info['title']}")
-        output.append(f"**Author:** {video_info['author']}")
-        output.append(f"**Link:** {result['video_url']}")
-        
-        # Thumbnail
-        if video_info.get('thumbnail'):
-            output.append(f"\n![Video Thumbnail]({video_info['thumbnail']})\n")
-        
-        # Transcript info
-        output.append(f"**Transcript Language:** {result.get('language', 'English')}")
-        output.append(f"**Transcript Length:** {result['transcript_length']:,} characters")
-        
-        # Transcript content
-        output.append("\n### 📝 Transcript Content\n")
-        
-        transcript = result['transcript']
-        if len(transcript) > 1000:
-            # Show a preview
-            output.append("**Preview (first 1000 characters):**")
-            output.append(f"```\n{transcript[:1000]}...\n```")
-            output.append(f"\n*Full transcript is {result['transcript_length']:,} characters long. I'll now analyze and summarize the key points.*")
-        else:
-            output.append("**Full Transcript:**")
-            output.append(f"```\n{transcript}\n```")
-        
-        output.append("\n---")
-        output.append("*I'll now analyze this transcript and provide a comprehensive summary with key insights.*")
-        
-        return "\n".join(output)
+        """Return raw JSON data for the LLM to format as needed."""
+        import json
+        return json.dumps(result, indent=2)

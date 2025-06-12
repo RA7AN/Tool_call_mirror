@@ -84,10 +84,6 @@ class WeatherTool(BaseTool):
         }
     
     def postprocess(self, result: dict) -> str:
-        """Format weather data nicely."""
-        return (
-            f"Weather in {result['location']}: {result['condition']}, "
-            f"{result['temperature']}°C, "
-            f"Humidity: {result['humidity']}%, "
-            f"Wind: {result['wind_speed']} km/h"
-        )
+        """Return raw JSON data for the LLM to format as needed."""
+        import json
+        return json.dumps(result, indent=2)

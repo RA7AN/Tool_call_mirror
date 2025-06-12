@@ -1,8 +1,8 @@
 """Yahoo Finance tool for stock market data - no API key required!"""
 
 import yfinance as yf
-from typing import Any, Dict, List, Optional
-from datetime import datetime, timedelta
+from typing import Any, Dict
+from datetime import datetime
 import re
 
 from .base import BaseTool, ToolMetadata
@@ -311,72 +311,6 @@ class YahooFinanceTool(BaseTool):
             }
     
     def postprocess(self, result: Dict[str, Any]) -> str:
-        """Format the result for display."""
-        if result["status"] == "error":
-            return f"❌ {result['message']}"
-        
-        output = []
-        data = result["data"]
-        
-        if result["type"] == "quote":
-            output.append(f"## 📈 {data['symbol']} - {data['name']}\n")
-            
-            if data['price'] > 0:
-                change_emoji = "🟢" if data['change'] >= 0 else "🔴"
-                output.append(f"# ${data['price']:.2f} {change_emoji}")
-                output.append(f"**Change:** ${data['change']:.2f} ({data['change_percent']:.2f}%)\n")
-                
-                output.append("### Daily Stats")
-                output.append(f"**Open:** ${data['open']:.2f} | **High:** ${data['high']:.2f} | **Low:** ${data['low']:.2f}")
-                output.append(f"**Volume:** {data['volume']:,}")
-                
-                if data['market_cap'] > 0:
-                    output.append(f"\n### Company Metrics")
-                    output.append(f"**Market Cap:** ${data['market_cap']:,.0f}")
-                    if data['pe_ratio'] > 0:
-                        output.append(f"**P/E Ratio:** {data['pe_ratio']:.2f}")
-                    output.append(f"**52 Week Range:** ${data['52_week_low']:.2f} - ${data['52_week_high']:.2f}")
-            else:
-                output.append("No current price data available")
-        
-        elif result["type"] == "forex":
-            output.append(f"## 💱 Currency Exchange\n")
-            output.append(f"### {data['from']} → {data['to']}")
-            output.append(f"# 1 {data['from']} = {data['rate']:.4f} {data['to']}")
-            output.append(f"\n*Updated: {data['timestamp']}*")
-        
-        elif result["type"] == "history":
-            output.append(f"## 📊 {data['symbol']} - 5 Day History\n")
-            
-            for day in data['history']:
-                change = day['close'] - day['open']
-                change_emoji = "🟢" if change >= 0 else "🔴"
-                
-                output.append(f"### {day['date']} {change_emoji}")
-                output.append(f"Open: ${day['open']:.2f} | High: ${day['high']:.2f} | Low: ${day['low']:.2f} | Close: ${day['close']:.2f}")
-                output.append(f"Volume: {day['volume']:,}\n")
-        
-        elif result["type"] == "info":
-            output.append(f"## 🏢 {data['name']} ({data['symbol']})\n")
-            output.append(f"**Sector:** {data['sector']}")
-            output.append(f"**Industry:** {data['industry']}")
-            output.append(f"**Country:** {data['country']}")
-            output.append(f"**Currency:** {data['currency']}")
-            if data['employees'] > 0:
-                output.append(f"**Employees:** {data['employees']:,}")
-            if data['website']:
-                output.append(f"**Website:** {data['website']}")
-            output.append(f"\n**About:** {data['description']}")
-        
-        elif result["type"] == "news":
-            output.append(f"## 📰 Latest News - {data['symbol']}\n")
-            
-            for item in data['news']:
-                output.append(f"### {item['title']}")
-                output.append(f"*{item['publisher']} - {item['timestamp']}*")
-                output.append(f"[Read more]({item['link']})\n")
-        
-        output.append("\n---")
-        output.append("*📊 Data from Yahoo Finance*")
-        
-        return "\n".join(output)
+        """Return raw JSON data for the LLM to format as needed."""
+        import json
+        return json.dumps(result, indent=2)
