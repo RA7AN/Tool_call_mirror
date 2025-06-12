@@ -58,7 +58,7 @@ class SearchTool(BaseTool):
             
         return query
     
-    def _execute(self, input_data: Any) -> str:
+    def _execute(self, input_data: Any) -> dict:
         """Execute the search with additional safety measures."""
         query = str(input_data)
         
@@ -68,36 +68,57 @@ class SearchTool(BaseTool):
             
             # Check if result is valid
             if result is None:
-                return "No search results found."
+                return {
+                    "status": "error",
+                    "query": query,
+                    "message": "No search results found.",
+                    "results": []
+                }
                 
-            return result
+            # Return structured JSON response
+            return {
+                "status": "success",
+                "query": query,
+                "message": "Search completed successfully",
+                "results": result
+            }
             
         except Exception as e:
             error_msg = str(e)
             
             # Handle specific error types
             if "timeout" in error_msg.lower():
-                return f"Search timed out for query: '{query}'. Please try a different search term."
+                error_type = "timeout"
+                message = f"Search timed out for query: '{query}'. Please try a different search term."
             elif "rate limit" in error_msg.lower():
-                return "Search rate limit exceeded. Please try again in a moment."
+                error_type = "rate_limit"
+                message = "Search rate limit exceeded. Please try again in a moment."
             elif "network" in error_msg.lower() or "connection" in error_msg.lower():
-                return "Network error during search. Please check your connection and try again."
+                error_type = "network_error"
+                message = "Network error during search. Please check your connection and try again."
             elif "ssl" in error_msg.lower() or "certificate" in error_msg.lower():
-                return "SSL/Certificate error during search. This may be a temporary issue."
+                error_type = "ssl_error"
+                message = "SSL/Certificate error during search. This may be a temporary issue."
             elif "encoding" in error_msg.lower() or "decode" in error_msg.lower():
-                return "Text encoding error in search results. Please try a different search term."
+                error_type = "encoding_error"
+                message = "Text encoding error in search results. Please try a different search term."
             else:
+                error_type = "unknown_error"
                 # Truncate error message to prevent crashes from very long errors
                 safe_error = error_msg[:300] + "..." if len(error_msg) > 300 else error_msg
-                return f"Search error for query '{query}': {safe_error}"
+                message = f"Search error for query '{query}': {safe_error}"
+            
+            return {
+                "status": "error",
+                "query": query,
+                "error_type": error_type,
+                "message": message,
+                "results": []
+            }
     
     def postprocess(self, result: Any) -> str:
-        """Return raw JSON data for the LLM to format as needed."""
+        """Return JSON formatted data consistently."""
         import json
         
-        # If result is already formatted text (like from DuckDuckGo), keep as is
-        if isinstance(result, str):
-            return result
-            
-        # Otherwise convert to JSON
-        return json.dumps(result, indent=2, default=str)
+        # Convert the structured result to JSON
+        return json.dumps(result, indent=2, default=str, ensure_ascii=False)

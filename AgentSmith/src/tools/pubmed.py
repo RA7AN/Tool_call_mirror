@@ -38,5 +38,3 @@ class PubMedTool(BaseTool):
         """Return raw JSON data for the LLM to format as needed."""
         import json
         return json.dumps(result, indent=2)
-        """Format search results."""
-        return str(result)
