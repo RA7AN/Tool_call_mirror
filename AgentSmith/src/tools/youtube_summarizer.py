@@ -3,8 +3,8 @@
 import re
 import time
 import json
-from typing import Any, Dict, List, Optional, Tuple
-from youtube_transcript_api import YouTubeTranscriptApi
+from typing import Any, Dict, Optional, Tuple
+from youtube_transcript_api._api import YouTubeTranscriptApi
 from youtube_transcript_api._errors import (
     TranscriptsDisabled, 
     NoTranscriptFound,
@@ -104,7 +104,7 @@ class YouTubeSummarizerTool(BaseTool):
                 query_params = parse_qs(parsed.query)
                 if 'v' in query_params:
                     return query_params['v'][0]
-        except:
+        except Exception:
             pass
         
         # If no pattern matches, assume it's a video ID
@@ -130,7 +130,7 @@ class YouTubeSummarizerTool(BaseTool):
             ]
             
             transcript = None
-            language = None
+            language = "Unknown"
             
             for prefs in language_preferences:
                 try:
@@ -140,7 +140,7 @@ class YouTubeSummarizerTool(BaseTool):
                             transcript = transcript_list.find_manually_created_transcript(prefs)
                             language = f"{transcript.language} (Manual)"
                             break
-                        except:
+                        except Exception:
                             # Try generated transcripts
                             transcript = transcript_list.find_generated_transcript(prefs)
                             language = f"{transcript.language} (Auto-generated)"
@@ -153,24 +153,39 @@ class YouTubeSummarizerTool(BaseTool):
                             if hasattr(t, 'is_generated'):
                                 language += " (Auto-generated)" if t.is_generated else " (Manual)"
                             break
-                except:
+                except Exception:
                     continue
             
             if not transcript:
                 return None, "No suitable transcript found"
             
             # Fetch the transcript data
-            transcript_data = transcript.fetch()
+            try:
+                transcript_data = transcript.fetch()
+            except Exception as fetch_error:
+                print(f"[YouTubeSummarizer] Error fetching transcript: {fetch_error}")
+                print(f"[YouTubeSummarizer] Transcript object type: {type(transcript)}")
+                return None, f"Error fetching transcript: {fetch_error}"
             
             if not transcript_data:
                 return None, "Empty transcript data"
             
-            # Combine text entries
-            full_text = " ".join([
-                entry.get('text', '').strip() 
-                for entry in transcript_data 
-                if entry.get('text', '').strip()
-            ])
+            print(f"[YouTubeSummarizer] Transcript data type: {type(transcript_data)}")
+            if transcript_data:
+                print(f"[YouTubeSummarizer] First entry type: {type(transcript_data[0]) if transcript_data else 'N/A'}")
+                if transcript_data:
+                    print(f"[YouTubeSummarizer] First entry content: {transcript_data[0]}")
+            
+            # Combine text entries - handle both dict and object formats
+            try:
+                full_text = " ".join([
+                    self._extract_text_from_entry(entry).strip() 
+                    for entry in transcript_data 
+                    if self._extract_text_from_entry(entry).strip()
+                ])
+            except Exception as text_error:
+                print(f"[YouTubeSummarizer] Error processing transcript entries: {text_error}")
+                return None, f"Error processing transcript: {text_error}"
             
             if not full_text.strip():
                 return None, "Transcript is empty"
@@ -186,6 +201,10 @@ class YouTubeSummarizerTool(BaseTool):
         except Exception as e:
             error_msg = str(e)
             print(f"[YouTubeSummarizer] Error on attempt {attempt}: {error_msg}")
+            
+            # Check for transcript parsing errors
+            if "has no attribute 'get'" in error_msg or "has no attribute" in error_msg:
+                return None, "Transcript format error - please try again or report this issue"
             
             # Check for rate limiting patterns
             if any(phrase in error_msg.lower() for phrase in ["too many", "rate limit", "429"]):
@@ -218,10 +237,9 @@ class YouTubeSummarizerTool(BaseTool):
                     return {
                         "title": data.get("title", "Unknown Video"),
                         "author": data.get("author_name", "Unknown"),
-                        "thumbnail": data.get("thumbnail_url", f"https://img.youtube.com/vi/{video_id}/mqdefault.jpg"),
-                        "provider": "noembed"
-                    }
-        except:
+                        "thumbnail": data.get("thumbnail_url", f"https://img.youtube.com/vi/{video_id}/mqdefault.jpg"),                    "provider": "noembed"
+                }
+        except Exception:
             pass
         
         # Fallback to basic info
@@ -247,7 +265,7 @@ class YouTubeSummarizerTool(BaseTool):
                     "thumbnail": data.get("thumbnail_url", f"https://img.youtube.com/vi/{video_id}/mqdefault.jpg"),
                     "provider": "youtube_oembed"
                 }
-        except:
+        except Exception:
             pass
         
         # Try alternative method
@@ -260,12 +278,12 @@ class YouTubeSummarizerTool(BaseTool):
             thumbnail_url = f"https://img.youtube.com/vi/{video_id}/default.jpg"
             response = requests.head(thumbnail_url, headers=self.headers, timeout=3)
             return response.status_code == 200
-        except:
+        except Exception:
             return True  # Assume it exists if we can't check
     
-    def _execute(self, params: Dict[str, Any]) -> Dict[str, Any]:
+    def _execute(self, input_data: Dict[str, Any]) -> Dict[str, Any]:
         """Execute YouTube video summarization with enhanced error handling."""
-        video_id = params["video_id"]
+        video_id = input_data["video_id"]
         
         if not video_id:
             return {
@@ -337,5 +355,38 @@ class YouTubeSummarizerTool(BaseTool):
     
     def postprocess(self, result: Dict[str, Any]) -> str:
         """Return raw JSON data for the LLM to format as needed."""
-        import json
         return json.dumps(result, indent=2)
+    
+    def _extract_text_from_entry(self, entry: Any) -> str:
+        """Extract text from transcript entry, handling both dict and object formats."""
+        try:
+            # Try multiple ways to extract text
+            if hasattr(entry, 'text'):
+                # Object format (newer API)
+                return str(entry.text)
+            elif isinstance(entry, dict):
+                # Dict format (older API)
+                if 'text' in entry:
+                    return str(entry['text'])
+                # Sometimes the key might be different
+                for key in ['text', 'content', 'transcript']:
+                    if key in entry:
+                        return str(entry[key])
+            elif hasattr(entry, '__dict__'):
+                # Object with attributes
+                obj_dict = entry.__dict__
+                for key in ['text', 'content', 'transcript']:
+                    if key in obj_dict:
+                        return str(obj_dict[key])
+            
+            # If it's a string, return it directly
+            if isinstance(entry, str):
+                return entry
+            
+            # Last resort: try to convert to string
+            return str(entry)
+        except Exception as e:
+            print(f"[YouTubeSummarizer] Error extracting text from entry: {e}")
+            print(f"[YouTubeSummarizer] Entry type: {type(entry)}")
+            print(f"[YouTubeSummarizer] Entry content: {entry}")
+            return ""
