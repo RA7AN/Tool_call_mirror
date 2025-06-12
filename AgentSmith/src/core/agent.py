@@ -152,6 +152,9 @@ Remember to:
         
         # Log memory state
         try:
+            if not message or not message.strip():
+                return "Please provide a valid question.", []
+            
             memory_messages = self.memory.chat_memory.messages
             logger.info(f"[AGENT_CHAT] Memory has {len(memory_messages)} messages")
         except Exception as mem_e:
@@ -177,10 +180,23 @@ Remember to:
                 logger.info("[AGENT_CHAT] agent_executor.invoke completed successfully")
                 logger.info(f"[AGENT_CHAT] Response keys: {list(response.keys()) if isinstance(response, dict) else 'Not a dict'}")
                 
+                # Add diagnostic information for debugging
+                if self.llm_type == "together":
+                    from src.utils.parsing import diagnose_parsing_issues
+                    diagnosis = diagnose_parsing_issues(response, self.llm_type)
+                    logger.info(f"Parsing diagnosis: {diagnosis}")
+                
                 logger.info("[AGENT_CHAT] Parsing LLM output...")
                 output_text, tool_calls = parse_llm_output(response, self.llm_type)
                 logger.info(f"[AGENT_CHAT] Parsed output length: {len(output_text) if output_text else 0}")
                 logger.info(f"[AGENT_CHAT] Tool calls count: {len(tool_calls) if tool_calls else 0}")
+                
+                # Handle cases where tool calls failed to execute properly
+                failed_tools = [call for call in tool_calls if call.get('status') == 'failed_to_execute']
+                if failed_tools and not output_text.strip():
+                    # Try to provide a fallback response
+                    tool_names = [call['tool'] for call in failed_tools]
+                    output_text = f"I attempted to use the following tools to answer your question: {', '.join(tool_names)}. However, there was an issue with the tool execution. Please try rephrasing your question or asking for specific information."
                 
                 return output_text, tool_calls
                 

@@ -7,77 +7,6 @@ from datetime import datetime
 from .text_processing import clean_latex_formatting
 
 
-def parse_llama_maverick_tool_calls(text: str) -> Tuple[List[Dict[str, Any]], str]:
-    """Parse Llama Maverick tool calls from <|python_start|>...<|python_end|> format"""
-    tool_calls = []
-    cleaned_text = text
-    
-    # Find all tool calls in the format <|python_start|>function_name("args")<|python_end|>
-    pattern = r'<\|python_start\|>(.*?)<\|python_end\|>'
-    matches = re.findall(pattern, text, re.DOTALL)
-    
-    for match in matches:
-        # Extract function call from the match
-        function_call = match.strip()
-        
-        # Parse function name and arguments using regex
-        func_pattern = r'(\w+)\((.*?)\)'
-        func_match = re.match(func_pattern, function_call)
-        
-        if func_match:
-            tool_name = func_match.group(1)
-            args_str = func_match.group(2).strip()
-            
-            # Try to parse the arguments
-            try:
-                # Handle simple string arguments (e.g., "Greek moussaka")
-                if args_str.startswith('"') and args_str.endswith('"'):
-                    # Single string argument
-                    arg_value = args_str[1:-1]  # Remove quotes
-                    parameters = {"__arg1": arg_value}
-                elif args_str.startswith("'") and args_str.endswith("'"):
-                    # Single string argument with single quotes
-                    arg_value = args_str[1:-1]  # Remove quotes
-                    parameters = {"__arg1": arg_value}
-                else:
-                    # Try to evaluate as Python expression (for complex args)
-                    try:
-                        import ast
-                        parsed_args = ast.literal_eval(f"({args_str})")
-                        if isinstance(parsed_args, tuple) and len(parsed_args) == 1:
-                            parameters = {"__arg1": parsed_args[0]}
-                        else:
-                            parameters = {"__arg1": args_str}
-                    except Exception:
-                        parameters = {"__arg1": args_str}
-                
-                tool_call = {
-                    "type": "tool_use",
-                    "tool": tool_name,
-                    "parameters": parameters,
-                    "thought": f"Calling {tool_name} with arguments: {args_str}",
-                    "timestamp": datetime.now().isoformat()
-                }
-                tool_calls.append(tool_call)
-                
-            except Exception as e:
-                # If parsing fails, create a basic tool call record
-                tool_call = {
-                    "type": "tool_use", 
-                    "tool": tool_name,
-                    "parameters": {"__arg1": args_str},
-                    "thought": f"Calling {tool_name} (parsing error: {str(e)})",
-                    "timestamp": datetime.now().isoformat()
-                }
-                tool_calls.append(tool_call)
-    
-    # Remove the tool call sections from the output text
-    if tool_calls:
-        cleaned_text = re.sub(pattern, '', text, flags=re.DOTALL).strip()
-    
-    return tool_calls, cleaned_text
-
-
 def parse_intermediate_steps(intermediate_steps: List) -> List[Dict[str, Any]]:
     """Parse intermediate steps to extract tool usage and thoughts"""
     parsed_steps = []
@@ -112,6 +41,45 @@ def parse_intermediate_steps(intermediate_steps: List) -> List[Dict[str, Any]]:
     return parsed_steps
 
 
+def extract_unparsed_tool_calls(text: str) -> List[Dict[str, Any]]:
+    """Extract tool calls that weren't properly parsed by the agent"""
+    tool_calls = []
+    
+    # Pattern for <|python_start|>function_name(args)<|python_end|>
+    python_pattern = r'<\|python_start\|>(.*?)<\|python_end\|>'
+    matches = re.findall(python_pattern, text, re.DOTALL)
+    
+    for match in matches:
+        # Extract function name and arguments
+        func_match = re.match(r'(\w+)\((.*?)\)', match.strip())
+        if func_match:
+            func_name = func_match.group(1)
+            args_str = func_match.group(2).strip('"\'')
+            
+            tool_calls.append({
+                "type": "unparsed_tool_call",
+                "tool": func_name,
+                "parameters": {"input": args_str},
+                "timestamp": datetime.now().isoformat(),
+                "status": "failed_to_execute"
+            })
+    
+    return tool_calls
+
+
+def clean_unparsed_tool_calls(text: str) -> str:
+    """Remove unparsed tool call syntax from text"""
+    # Remove <|python_start|>...<|python_end|> patterns
+    python_pattern = r'<\|python_start\|>.*?<\|python_end\|>'
+    cleaned_text = re.sub(python_pattern, '', text, flags=re.DOTALL)
+    
+    # Clean up extra whitespace
+    cleaned_text = re.sub(r'\n\s*\n', '\n\n', cleaned_text)
+    cleaned_text = cleaned_text.strip()
+    
+    return cleaned_text
+
+
 def parse_llm_output(response: Dict[str, Any], llm_type: str) -> Tuple[str, List[Dict[str, Any]]]:
     """Parse the output from different LLM formats"""
     output_text = ""
@@ -138,26 +106,69 @@ def parse_llm_output(response: Dict[str, Any], llm_type: str) -> Tuple[str, List
         else:
              output_text = str(agent_output)
         
-        # Check for Llama Maverick format tool calls in the output
-        if llm_type == "together" and "<|python_start|>" in output_text and "<|python_end|>" in output_text:
-            parsed_tool_calls, cleaned_output = parse_llama_maverick_tool_calls(output_text)
-            if parsed_tool_calls:
-                tool_calls.extend(parsed_tool_calls)
-                output_text = cleaned_output
+        # Special handling for Together AI (Llama) models
+        if llm_type == "together":
+            # First check for python_start format tool calls
+            python_pattern = r'<\|python_start\|>(.*?)<\|python_end\|>'
+            python_matches = re.findall(python_pattern, output_text, re.DOTALL)
+            
+            for match in python_matches:
+                # Extract function name and arguments
+                func_match = re.match(r'(\w+)\s+"([^"]+)"', match.strip())
+                if func_match:
+                    func_name = func_match.group(1)
+                    args_str = func_match.group(2)
+                    
+                    tool_calls.append({
+                        "type": "tool_call",
+                        "tool": func_name,
+                        "parameters": {"input": args_str},
+                        "timestamp": datetime.now().isoformat()
+                    })
+            
+            # Then check for JSON embedded tool calls
+            try:
+                # Look for JSON-like tool call patterns
+                json_pattern = r'\[(.*?)\]'
+                json_matches = re.findall(json_pattern, output_text)
+                for match in json_matches:
+                    if '"type":"function"' in match:
+                        try:
+                            tool_call = json.loads(f"[{match}]")[0]
+                            if isinstance(tool_call, dict) and 'function' in tool_call:
+                                tool_calls.append({
+                                    "type": "tool_call",
+                                    "tool": tool_call['function'].get('name', ''),
+                                    "parameters": json.loads(tool_call['function'].get('arguments', '{}')),
+                                    "timestamp": datetime.now().isoformat()
+                                })
+                        except json.JSONDecodeError:
+                            continue
+            except Exception:
+                pass
+            
+            # Clean up the output text by removing both types of tool calls
+            output_text = clean_unparsed_tool_calls(output_text)
+            output_text = re.sub(r'\[(.*?)\]', '', output_text, flags=re.DOTALL)
+            
+            # If output is empty after cleaning, provide a helpful message
+            if not output_text.strip():
+                output_text = "I attempted to use tools to answer your question, but encountered some processing issues. Let me try a different approach."
         
         # Clean LaTeX formatting for OpenAI models
         if llm_type == "openai":
             output_text = clean_latex_formatting(output_text)
+            
     else:
         # Handle cases where the response is not a dictionary
         output_text = str(response)
         
-        # Check for Llama Maverick format tool calls in string responses too
-        if llm_type == "together" and "<|python_start|>" in output_text and "<|python_end|>" in output_text:
-            parsed_tool_calls, cleaned_output = parse_llama_maverick_tool_calls(output_text)
-            if parsed_tool_calls:
-                tool_calls.extend(parsed_tool_calls)
-                output_text = cleaned_output
+        # Check for unparsed tool calls even in non-dict responses
+        if llm_type == "together":
+            unparsed_calls = extract_unparsed_tool_calls(output_text)
+            if unparsed_calls:
+                tool_calls.extend(unparsed_calls)
+                output_text = clean_unparsed_tool_calls(output_text)
         
         if llm_type == "openai":
             output_text = clean_latex_formatting(output_text)
@@ -173,6 +184,68 @@ def format_tool_calls_display(tool_calls: List[Dict]) -> str:
     tools_html = ""
     for call in tool_calls:
         tool_name = call.get('tool', 'Unknown')
-        tools_html += f'<span class="tool-use-indicator">🔧 {tool_name}</span>'
+        status = call.get('status', 'executed')
+        
+        if status == 'failed_to_execute':
+            tools_html += f'<span class="tool-use-indicator tool-failed">⚠️ {tool_name} (failed)</span>'
+        else:
+            tools_html += f'<span class="tool-use-indicator">🔧 {tool_name}</span>'
     
     return tools_html
+
+
+def parse_llama_maverick_tool_calls(text: str) -> List[Dict[str, Any]]:
+    """Parse tool calls from Llama Maverick model output format"""
+    tool_calls = []
+    
+    # Pattern for <|python_start|>function_name(args)<|python_end|>
+    python_pattern = r'<\|python_start\|>(.*?)<\|python_end\|>'
+    matches = re.findall(python_pattern, text, re.DOTALL)
+    
+    for match in matches:
+        # Extract function name and arguments
+        func_match = re.match(r'(\w+)\((.*?)\)', match.strip())
+        if func_match:
+            func_name = func_match.group(1)
+            args_str = func_match.group(2).strip('"\'')
+            
+            tool_calls.append({
+                "type": "tool_call",
+                "tool": func_name,
+                "parameters": {"input": args_str},
+                "timestamp": datetime.now().isoformat()
+            })
+    
+    return tool_calls
+
+
+def diagnose_parsing_issues(response: Dict[str, Any], llm_type: str) -> Dict[str, Any]:
+    """Diagnostic function to understand parsing issues"""
+    diagnosis = {
+        "response_type": type(response).__name__,
+        "has_intermediate_steps": "intermediate_steps" in response if isinstance(response, dict) else False,
+        "has_output": "output" in response if isinstance(response, dict) else False,
+        "llm_type": llm_type,
+        "raw_output": str(response.get("output", "")) if isinstance(response, dict) else str(response),
+        "issues_found": []
+    }
+    
+    if isinstance(response, dict):
+        output = response.get("output", "")
+        if isinstance(output, str):
+            # Check for unparsed tool calls
+            if "<|python_start|>" in output:
+                diagnosis["issues_found"].append("Unparsed Python tool calls found")
+            
+            # Check for empty output
+            if not output.strip():
+                diagnosis["issues_found"].append("Empty output")
+        
+        # Check intermediate steps
+        steps = response.get("intermediate_steps", [])
+        diagnosis["num_intermediate_steps"] = len(steps)
+        
+        if not steps and "<|python_start|>" in str(output):
+            diagnosis["issues_found"].append("Tool calls in output but no intermediate steps")
+    
+    return diagnosis
