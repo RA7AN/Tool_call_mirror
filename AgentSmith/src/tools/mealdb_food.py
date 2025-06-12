@@ -61,41 +61,42 @@ class MealDBTool(BaseTool):
                 meals = data.get("meals", [])
                 
                 if not meals:
-                    return f"No recipes found for '{query}'"
+                    return self.postprocess({"error": f"No recipes found for '{query}'"})
                 
-                # Format the first result
+                # Return the first result as structured data
                 meal = meals[0]
-                return f"""
-Recipe: {meal['strMeal']}
-Category: {meal['strCategory']}
-Cuisine: {meal['strArea']}
-
-Ingredients:
-{self._format_ingredients(meal)}
-
-Instructions:
-{meal['strInstructions']}
-
-Video: {meal['strYoutube'] if meal['strYoutube'] else 'No video available'}
-Source: {meal['strSource'] if meal['strSource'] else 'No source available'}
-"""
+                
+                # Format ingredients as a list
+                ingredients = []
+                for i in range(1, 21):
+                    ingredient = meal.get(f"strIngredient{i}", "").strip()
+                    measure = meal.get(f"strMeasure{i}", "").strip()
+                    
+                    if ingredient:
+                        ingredients.append({
+                            "ingredient": ingredient,
+                            "measure": measure if measure else None
+                        })
+                
+                result = {
+                    "recipe": meal['strMeal'],
+                    "category": meal['strCategory'],
+                    "cuisine": meal['strArea'],
+                    "ingredients": ingredients,
+                    "instructions": meal['strInstructions'],
+                    "video": meal['strYoutube'] if meal['strYoutube'] else None,
+                    "source": meal['strSource'] if meal['strSource'] else None,
+                    "image": meal.get('strMealThumb')
+                }
+                
+                return self.postprocess(result)
             else:
-                return f"Error searching for recipes: {response.status_code}"
+                return self.postprocess({"error": f"Error searching for recipes: {response.status_code}"})
                 
         except Exception as e:
-            return f"Error: {str(e)}"
+            return self.postprocess({"error": str(e)})
     
-    def _format_ingredients(self, meal: Dict[str, Any]) -> str:
-        """Format ingredients and measurements."""
-        ingredients = []
-        for i in range(1, 21):
-            ingredient = meal.get(f"strIngredient{i}", "").strip()
-            measure = meal.get(f"strMeasure{i}", "").strip()
-            
-            if ingredient:
-                if measure:
-                    ingredients.append(f"• {measure} {ingredient}")
-                else:
-                    ingredients.append(f"• {ingredient}")
-        
-        return "\n".join(ingredients)
+    def postprocess(self, result: Dict[str, Any]) -> str:
+        """Return raw JSON data for the LLM to format as needed."""
+        import json
+        return json.dumps(result, indent=2)
