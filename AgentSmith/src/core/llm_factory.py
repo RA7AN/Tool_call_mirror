@@ -57,7 +57,7 @@ class LLMFactory:
                         model=model_id,
                         google_api_key=api_key,
                         temperature=temperature,
-                        max_retries=3,
+                        max_retries=10,
                         timeout=30
                     )
                     print(f"[Gemini] Successfully created LLM instance: {type(gemini_llm)}")

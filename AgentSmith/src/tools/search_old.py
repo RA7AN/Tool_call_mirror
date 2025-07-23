@@ -19,7 +19,7 @@ class SearchTool(BaseTool):
     @property
     def metadata(self) -> ToolMetadata:
         return ToolMetadata(
-            name="web_search",
+            name="old_search",
             description="Search the internet for current information, news, and facts. Use this when you need up-to-date information.",
             category="search",
             version="1.0.0",
