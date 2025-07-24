@@ -38,7 +38,7 @@ class YouTubeSummarizerTool(BaseTool):
     @property
     def metadata(self) -> ToolMetadata:
         return ToolMetadata(
-            name="youtube_summarize",
+            name="youtube_summarizer",
             description="Summarize YouTube videos by extracting and analyzing transcripts. Provide a YouTube URL or video ID.",
             category="information",
             version="2.0.0",

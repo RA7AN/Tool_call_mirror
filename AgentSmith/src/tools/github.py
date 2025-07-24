@@ -25,7 +25,7 @@ class GitHubSearchTool(BaseTool):
     @property
     def metadata(self) -> ToolMetadata:
         return ToolMetadata(
-            name="github_search",
+            name="github",
             description="Search GitHub for repositories, issues, users, code, and other content",
             category="search",
             version="1.0.0",

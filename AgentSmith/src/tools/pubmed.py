@@ -14,7 +14,7 @@ class PubMedTool(BaseTool):
     @property
     def metadata(self) -> ToolMetadata:
         return ToolMetadata(
-            name="PubMedSearch",
+            name="pubmed",
             description="Search PubMed for scientific articles and medical research. Use this tool to find peer-reviewed studies, clinical trials, and other medical literature.",
             category="search",
             version="1.0.0",

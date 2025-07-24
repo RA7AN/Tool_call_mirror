@@ -17,7 +17,7 @@ class WikiTool(BaseTool):
     @property
     def metadata(self) -> ToolMetadata:
         return ToolMetadata(
-            name="wikipedia_search",
+            name="wikipedia",
             description="Search Wikipedia for information. Use this tool to find articles, summaries, and other content from Wikipedia. Use the exact name of the article.",
             category="search",  # e.g., "search", "math", "utility", "api"
             version="1.0.0",

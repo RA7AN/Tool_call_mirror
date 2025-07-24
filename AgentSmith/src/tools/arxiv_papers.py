@@ -19,7 +19,7 @@ class ArxivPapersTool(BaseTool):
     @property
     def metadata(self) -> ToolMetadata:
         return ToolMetadata(
-            name="arxiv_search",
+            name="arxiv_papers",
             description="Search ArXiv for scientific papers on physics, math, computer science, etc. Just provide your search query.",
             category="research",
             version="1.0.0",
