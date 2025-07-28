@@ -3,10 +3,8 @@ import requests
 from typing import Any, Dict, List
 
 from .base import BaseTool, ToolMetadata
-from .registry import register_tool
 
 
-@register_tool
 class SteamTool(BaseTool):
     """Steam search tool for games and related content."""
 
@@ -16,7 +14,7 @@ class SteamTool(BaseTool):
         if not self.api_key:
             raise ValueError("STEAM_KEY environment variable is not set.")
         self.base_url = "http://api.steampowered.com"
-    
+
     @property
     def metadata(self) -> ToolMetadata:
         return ToolMetadata(
@@ -28,26 +26,26 @@ class SteamTool(BaseTool):
             api_key_env_var="STEAM_KEY",
             requires_api_key=True,
             rate_limited=True,
-            tags=["steam", "games", "search", "gaming", "api", "steam_api"]
+            tags=["steam", "games", "search", "gaming", "api", "steam_api"],
         )
-    
+
     def validate_input(self, input_data: Any) -> bool:
         """Validate input data."""
         if not self.api_key:
             return False
         return isinstance(input_data, str) and len(input_data.strip()) > 0
-    
+
     def preprocess(self, input_data: Any) -> Any:
         """Preprocess input if needed."""
         return input_data.strip()
-    
+
     def _execute(self, input_data: Any) -> Any:
         """
         Search Steam store for games.
-        
+
         Args:
             input_data: Game name to search for
-            
+
         Returns:
             List of matching games with details
         """
@@ -56,49 +54,49 @@ class SteamTool(BaseTool):
             search_url = f"{self.base_url}/ISteamApps/GetAppList/v2/"
             response = requests.get(search_url)
             response.raise_for_status()
-            
-            apps = response.json().get('applist', {}).get('apps', [])
+
+            apps = response.json().get("applist", {}).get("apps", [])
             query = input_data.lower()
-            
+
             # Filter apps that match the search query
-            matching_apps = [
-                app for app in apps 
-                if query in app['name'].lower()
-            ][:10]  # Limit to top 10 results
-            
+            matching_apps = [app for app in apps if query in app["name"].lower()][
+                :10
+            ]  # Limit to top 10 results
+
             # Get detailed info for each matching app
             detailed_results = []
             for app in matching_apps:
-                app_id = app['appid']
+                app_id = app["appid"]
                 details = self._get_app_details(app_id)
                 if details:
-                    detailed_results.append({
-                        'name': app['name'],
-                        'app_id': app_id,
-                        'details': details
-                    })
-            
+                    detailed_results.append(
+                        {"name": app["name"], "app_id": app_id, "details": details}
+                    )
+
             return detailed_results
-            
+
         except requests.RequestException as e:
             return f"Error searching Steam: {str(e)}"
-    
+
     def _get_app_details(self, app_id: int) -> Dict:
         """Get detailed information about a specific Steam app."""
         try:
-            details_url = f"https://store.steampowered.com/api/appdetails?appids={app_id}"
+            details_url = (
+                f"https://store.steampowered.com/api/appdetails?appids={app_id}"
+            )
             response = requests.get(details_url)
             response.raise_for_status()
-            
+
             data = response.json()
-            if str(app_id) in data and data[str(app_id)]['success']:
-                return data[str(app_id)]['data']
+            if str(app_id) in data and data[str(app_id)]["success"]:
+                return data[str(app_id)]["data"]
             return {}
-            
+
         except requests.RequestException:
             return {}
-    
+
     def postprocess(self, result: Any) -> str:
         """Return raw JSON data for the LLM to format as needed."""
         import json
+
         return json.dumps(result, indent=2)

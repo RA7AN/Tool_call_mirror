@@ -3,17 +3,15 @@ from langchain_community.utilities import WikipediaAPIWrapper
 from typing import Any, Dict
 
 from .base import BaseTool, ToolMetadata
-from .registry import register_tool
 
 
-@register_tool
 class WikiTool(BaseTool):
     """Search Wikipedia for information."""
 
     def __init__(self):
         super().__init__()
         self._search = WikipediaQueryRun(api_wrapper=WikipediaAPIWrapper())
-    
+
     @property
     def metadata(self) -> ToolMetadata:
         return ToolMetadata(
@@ -24,33 +22,34 @@ class WikiTool(BaseTool):
             author="Akshit Kumar",
             requires_api_key=False,  # Set to True if API key needed
             rate_limited=False,  # Set to True if rate limited
-            tags=["wikipedia", "search", "knowledge", "information"]  # Relevant tags
+            tags=["wikipedia", "search", "knowledge", "information"],  # Relevant tags
         )
-    
+
     def validate_input(self, input_data: Any) -> bool:
         """Validate input data."""
         # Add your validation logic
         return isinstance(input_data, str) and len(input_data.strip()) > 0
-    
+
     def preprocess(self, input_data: Any) -> Any:
         """Preprocess input if needed."""
         # Add preprocessing logic if needed
         return input_data.strip()
-    
+
     def _execute(self, input_data: Any) -> Any:
         """
         Main tool logic goes here.
-        
+
         Args:
             input_data: Preprocessed input data
-            
+
         Returns:
             Raw result (will be postprocessed)
         """
         # Implement your tool logic here
         return self._search.run(input_data)
-    
+
     def postprocess(self, result: Any) -> str:
         """Return raw JSON data for the LLM to format as needed."""
         import json
+
         return json.dumps(result, indent=2)
