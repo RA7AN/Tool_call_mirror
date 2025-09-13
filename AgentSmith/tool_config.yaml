@@ -1,0 +1,168 @@
+# Tool Configuration File
+# This file allows you to selectively enable/disable tools for the AI assistant
+# Set 'enabled: true' to make a tool available, 'enabled: false' to disable it
+
+# Web Search & Information Tools
+web_search:
+  enabled: true
+  description: "Search the web for current information"
+  category: "search"
+  requires_api_key: false
+
+wikipedia:
+  enabled: false
+  description: "Search Wikipedia for information"
+  category: "search"
+  requires_api_key: false
+
+gnews:
+  enabled: true
+  description: "Search news articles and get top headlines using GNews API"
+  category: "news"
+  requires_api_key: true
+  api_key_env_var: "GNEWS_API_KEY"
+
+open_search_results:
+  enabled: true
+  description: "To retrieve the full content of search results from web_search or news_search. The 'keys' field is mandatory and accepts an array of string representations of numerical keys (e.g., ['0', '1', '2']). Do not use IDs or URLs in this field. The order of keys does not matter. Do not use this for google_calendar_search or sharepoint_search results."
+  category: "content"
+  requires_api_key: false
+
+open_url:
+  enabled: true
+  description: "To open a specific URL provided directly in the user prompt or found within the content of an already opened document. Do not use open_url to open results obtained from web_search or news_search; use open_search_results for that purpose."
+  category: "content"
+  requires_api_key: false
+
+arxiv_papers:
+  enabled: false
+  description: "Search academic papers on arXiv"
+  category: "search"
+  requires_api_key: false
+
+pubmed:
+  enabled: false
+  description: "Search medical literature on PubMed"
+  category: "search"
+  requires_api_key: false
+
+# Financial Tools
+yahoo_finance:
+  enabled: false
+  description: "Get stock prices, market data, and financial information"
+  category: "finance"
+  requires_api_key: false
+
+# Weather & Location Tools
+weather:
+  enabled: false
+  description: "Get current weather information for any location"
+  category: "weather"
+  requires_api_key: true
+  api_key_env_var: "OPENWEATHER_API_KEY"
+
+google_places:
+  enabled: false
+  description: "Search for places, restaurants, and businesses"
+  category: "location"
+  requires_api_key: true
+  api_key_env_var: "GOOGLE_PLACES_API_KEY"
+
+# Entertainment & Media Tools
+tmdb_movies:
+  enabled: false
+  description: "Search for movies, TV shows, and entertainment content"
+  category: "entertainment"
+  requires_api_key: true
+  api_key_env_var: "TMDB_API_KEY"
+
+youtube_search:
+  enabled: false
+  description: "Search for YouTube videos"
+  category: "entertainment"
+  requires_api_key: false
+
+youtube_summarizer:
+  enabled: false
+  description: "Summarize YouTube video content"
+  category: "entertainment"
+  requires_api_key: false
+
+steam_search:
+  enabled: false
+  description: "Search for Steam games and gaming information"
+  category: "entertainment"
+  requires_api_key: true
+  api_key_env_var: "STEAM_KEY"
+
+# Travel & Transportation Tools
+amadeus_travel:
+  enabled: false
+  description: "Search for flights, hotels, and travel information"
+  category: "travel"
+  requires_api_key: true
+  api_key_env_var: "AMADEUS_API_KEY"
+
+# Food & Recipe Tools
+mealdb_food:
+  enabled: false
+  description: "Search for recipes and food information"
+  category: "food"
+  requires_api_key: false
+
+# Utility Tools
+calculator:
+  enabled: false
+  description: "Perform mathematical calculations"
+  category: "utility"
+  requires_api_key: false
+
+current_time:
+  enabled: true
+  description: "Get current date and time information"
+  category: "utility"
+  requires_api_key: false
+
+time_tool:
+  enabled: true
+  description: "Convert time between timezones and formats"
+  category: "utility"
+  requires_api_key: false
+
+# Communication Tools
+email_sender:
+  enabled: false
+  description: "Send emails (requires SMTP configuration)"
+  category: "communication"
+  requires_api_key: false
+
+# Development Tools
+github:
+  enabled: false
+  description: "Search GitHub repositories and get code information"
+  category: "development"
+  requires_api_key: false
+
+# Analytics & Trends Tools
+google_trends:
+  enabled: false
+  description: "Get Google Trends data for search terms"
+  category: "analytics"
+  requires_api_key: false
+
+# Tool Categories Configuration - REMOVED
+# Individual tool control only - no category-level overrides
+
+# Global Settings
+global_settings:
+  # Enable/disable all tools at once
+  enable_all_tools: true
+  
+  # Show tool usage statistics
+  show_tool_stats: true
+  
+  # Maximum number of tools to load (0 = no limit)
+  max_tools: 0
+  
+  # Tool loading timeout in seconds
+  tool_load_timeout: 30

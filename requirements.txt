@@ -413,7 +413,7 @@ pytz==2025.2
     #   tool-call-interface (pyproject.toml)
     #   pandas
     #   yfinance
-pyyaml==6.0.2
+pyyaml
     # via
     #   accelerate
     #   huggingface-hub

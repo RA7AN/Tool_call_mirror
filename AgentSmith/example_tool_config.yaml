@@ -1,0 +1,53 @@
+# Example Tool Configuration File
+# Copy this to tool_config.yaml and modify as needed
+
+# Example: Minimal tool set (only essential tools)
+web_search:
+  enabled: true
+  description: "Search the web for current information"
+  category: "search"
+  requires_api_key: false
+
+calculator:
+  enabled: true
+  description: "Perform mathematical calculations"
+  category: "utility"
+  requires_api_key: false
+
+current_time:
+  enabled: true
+  description: "Get current date and time information"
+  category: "utility"
+  requires_api_key: false
+
+# Disable all other tools
+wikipedia:
+  enabled: false
+  description: "Search Wikipedia for information"
+  category: "search"
+  requires_api_key: false
+
+yahoo_finance:
+  enabled: false
+  description: "Get stock prices, market data, and financial information"
+  category: "finance"
+  requires_api_key: false
+
+weather:
+  enabled: false
+  description: "Get current weather information for any location"
+  category: "weather"
+  requires_api_key: true
+  api_key_env_var: "OPENWEATHER_API_KEY"
+
+# ... (all other tools disabled)
+
+# Individual tool control only - no category-level overrides
+# Each tool must be individually enabled/disabled
+
+# Global settings
+global_settings:
+  enable_all_tools: false  # Override individual tool settings
+  show_tool_stats: true
+  max_tools: 10
+  tool_load_timeout: 30

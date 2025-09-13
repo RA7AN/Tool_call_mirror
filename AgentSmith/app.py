@@ -16,6 +16,7 @@ from src.ui.components import (
     apply_custom_css, render_header, render_message, 
     render_status_card, render_session_info, render_chat_session_item
 )
+from src.ui.tool_config_ui import render_tool_config_sidebar, get_tool_config_summary
 
 # Load environment variables
 load_dotenv()
@@ -192,6 +193,9 @@ def render_sidebar():
                         mime="application/json",
                         use_container_width=True
                     )
+        
+        # Tool configuration
+        render_tool_config_sidebar()
         
         # Chat history
         st.markdown("---")

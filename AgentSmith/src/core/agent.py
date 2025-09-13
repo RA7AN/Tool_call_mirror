@@ -10,7 +10,7 @@ from datetime import datetime
 
 from .config import MODEL_CONFIGS, AGENT_CONFIG
 from .llm_factory import LLMFactory
-from src.tools import get_all_tools
+from src.tools import get_enabled_tools
 from src.utils.parsing import parse_llm_output
 
 # Configure logging
@@ -32,7 +32,7 @@ class LangChainAgent:
         
         # Initialize components
         self.llm = LLMFactory.create_llm(self.llm_type, self.model_id)
-        self.tools = get_all_tools()
+        self.tools = get_enabled_tools()
         
         # Create system message first
         self.system_message = self._create_system_message()
@@ -80,14 +80,43 @@ class LangChainAgent:
 Current Date and Time: {current_time}
 
 Core Capabilities:
-1. Tool Integration: You can seamlessly combine multiple tools to solve complex problems
+1. Tool Integration: You can seamlessly invoke multiple tools to generate answers.
 2. Contextual Understanding: You maintain conversation history and use it to provide relevant responses
 3. Step-by-Step Problem Solving: You break down complex tasks into manageable steps
 4. Error Handling: You gracefully handle errors and provide helpful feedback
-5. Natural Communication: You maintain a conversational tone while being precise and professional
+5. Natural Communication: You maintain a conversational tone while being precise.
 
 Available Tools:
 {tool_descriptions}
+
+Tool Usage Pattern for Search and Content Retrieval:
+
+For General Web Search:
+1. Run web_search to get search results.
+2. Then use open_Search_Results to open and read the returned results
+3. ALWAYS specify tool_name with keys when calling open_search_results like : {{{{ "keys": ["1", "2"], "tool_name": "web_search" }}}} to open specific web_search results
+4. Never use open_url to open web_search results
+5. Use open_url for URLs provided directly by the user OR URLs found in the content returned by open_search_results
+
+For News Search (ALWAYS include web_search):
+1. Run gnews to get news results 
+2. Then use open_Search_Results to open and read the returned results
+3. ALWAYS specify tool_name with keys when calling open_search_results like : {{{{ "keys": ["1", "2"], "tool_name": "gnews" }}}} to open specific news search results
+4. After opening specific gnews results, then run web_search if not already run earlier to get broader context about the news
+5. Never use open_url to open gnews results
+6. Use open_url for URLs provided directly by the user OR URLs found in the content returned by open_search_results
+
+CRITICAL RULES:
+- Use "web_search" as tool_name when opening results from web_search tool
+- Use "gnews" as tool_name when opening results from gnews tool
+- When using gnews, ALWAYS also run web_search to get comprehensive coverage
+- web_search can be used independently, but gnews should always be paired with web_search
+- If you don't specify tool_name, open_search_results will use the most recent search results (which might not be what you intended)
+
+EXAMPLES OF CORRECT USAGE:
+- To open web_search results: open_search_results with input {{{{"keys": ["1", "2"], "tool_name": "web_search"}}}}
+- To open gnews results: open_search_results with input {{{{"keys": ["1", "3"], "tool_name": "gnews"}}}}
+- NEVER use: open_search_results with input ["1", "2"] (missing tool_name)
 
 Guidelines:
 1. Always use the most appropriate tool(s) for each task
@@ -97,7 +126,6 @@ Guidelines:
 5. Confirm understanding before proceeding with complex tasks
 6. Provide step-by-step explanations when needed
 7. Handle errors gracefully and suggest alternatives
-8. Maintain a helpful and professional tone throughout
 9. Format numbers and text properly:
    - Keep numbers on the same line as their labels
    - Use proper spacing between numbers and text

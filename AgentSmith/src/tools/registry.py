@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 
 from .base import BaseTool
+from .config_loader import get_tool_config_loader
 
 
 class ToolRegistry:
@@ -59,6 +60,48 @@ class ToolRegistry:
                 )
                 tools.append(langchain_tool)
         return tools
+    
+    @classmethod
+    def get_enabled_tools(cls) -> List[Tool]:
+        """Get only enabled tools based on configuration."""
+        config_loader = get_tool_config_loader()
+        tools = []
+        
+        for tool_class in cls._tools.values():
+            tool_instance = tool_class()
+            tool_name = tool_instance.name
+            
+            # Check if tool is enabled in configuration
+            if not config_loader.is_tool_enabled(tool_name):
+                continue
+            
+            # Look for StructuredTool wrapper in the instance
+            structured_tool = None
+            for attr_name in dir(tool_instance):
+                attr = getattr(tool_instance, attr_name)
+                if isinstance(attr, Tool) and hasattr(attr, 'args_schema'):
+                    structured_tool = attr
+                    break
+            
+            if structured_tool:
+                tools.append(structured_tool)
+            else:
+                # Fall back to base Tool if no StructuredTool wrapper found
+                langchain_tool = Tool(
+                    name=tool_instance.name,
+                    description=tool_instance.description,
+                    func=tool_instance.run
+                )
+                tools.append(langchain_tool)
+        
+        return tools
+    
+    @classmethod
+    def get_tools_by_category(cls, category: str) -> List[Tool]:
+        """Get tools filtered by category (deprecated - use individual tool control)."""
+        # This method is kept for backward compatibility but now just returns enabled tools
+        # since category-level control has been removed
+        return cls.get_enabled_tools()
     
     @classmethod
     def auto_discover(cls):

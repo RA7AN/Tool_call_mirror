@@ -33,6 +33,12 @@ MODEL_CONFIGS = {
         "model_id": "gpt-3.5-turbo",
         "llm_type": "openai"
     },
+    "openai_gpt-5": {
+        "vendor": "OpenAI",
+        "display_name": "GPT-5",
+        "model_id": "gpt-5",
+        "llm_type": "openai"
+    },
     
     # Anthropic Models
     "claude_3.5-sonnet": {
@@ -133,7 +139,7 @@ API_KEY_ENV_VARS = {
 
 # Agent configuration
 AGENT_CONFIG = {
-    "temperature": 0.7,
+    "temperature": 1,
     "max_iterations": 20,
     "handle_parsing_errors": True,
     "verbose": True,
