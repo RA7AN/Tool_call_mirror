@@ -111,6 +111,14 @@ MODEL_CONFIGS = {
         "display_name": "Qwen-2.5-72B",
         "model_id": "Qwen/Qwen2.5-72B-Instruct-Turbo",
         "llm_type": "together"
+    },
+
+    # Mistral Models
+    "mistral_large": {
+        "vendor": "Mistral",
+        "display_name": "Mistral Large",
+        "model_id": "mistral-large-latest",
+        "llm_type": "mistral"
     }
 }
 
@@ -120,6 +128,7 @@ API_KEY_ENV_VARS = {
     "claude": "CLAUDE_API_KEY",
     "gemini": "GEMINI_API_KEY",
     "together": "TOGETHER_API_KEY",
+    "mistral": "MISTRAL_API_KEY",
 }
 
 # Agent configuration

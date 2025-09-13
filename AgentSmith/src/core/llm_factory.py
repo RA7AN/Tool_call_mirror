@@ -6,6 +6,7 @@ from langchain_openai import ChatOpenAI
 from langchain_anthropic import ChatAnthropic
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_together import ChatTogether
+from langchain_mistralai import ChatMistralAI
 from langchain.schema import HumanMessage, SystemMessage, AIMessage, ChatResult, ChatGeneration
 from langchain.tools import BaseTool
 from pydantic import Field, BaseModel, PrivateAttr
@@ -76,6 +77,14 @@ class LLMFactory:
                     timeout=None,
                     max_retries=3,
                     together_api_key=api_key,
+                )
+            
+            elif llm_type == "mistral":
+                return ChatMistralAI(
+                    model=model_id,
+                    mistral_api_key=api_key,
+                    temperature=temperature,
+                    max_retries=3
                 )
             
             else:
