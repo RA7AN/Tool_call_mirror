@@ -2,9 +2,9 @@
 
 import requests
 import json
-from typing import Any, Dict, List, Union
+from typing import Any, Dict, List, Union, Optional
 from pydantic import BaseModel, Field
-from langchain.tools import StructuredTool
+from langchain.tools import StructuredTool, Tool
 from bs4 import BeautifulSoup
 import re
 from urllib.parse import urlparse
@@ -16,7 +16,7 @@ from .registry import register_tool
 class OpenSearchResultsInput(BaseModel):
     """Input schema for opening search results."""
     keys: List[str] = Field(description="List of result keys/indices to open (e.g., ['1', '7', '8', '6'])")
-    search_results: str = Field(description="JSON string of search results from web_search or gnews tools")
+    search_results: str = Field(description="JSON string of search results from web_search or gnews tools", default="")
     tool_name: str = Field(description="Name of the tool whose results to use (e.g., 'web_search', 'gnews')", default="latest")
 
 
@@ -30,12 +30,11 @@ class OpenSearchResultsTool(BaseTool):
     def __init__(self):
         super().__init__()
         
-        # Create the StructuredTool wrapper
-        self.open_search_results = StructuredTool.from_function(
-            func=self._execute,
+        # Create a simpler tool that can handle individual parameters
+        self.open_search_results = Tool(
             name="open_search_results",
-            description="ALWAYS use this tool to open URLs from web_search or gnews results. Use keys like ['1', '2'] to specify which results to open. CRITICAL: Always specify tool_name to indicate which tool's results you're opening (e.g., 'web_search' or 'gnews'). Do NOT use open_url for search results - use this tool instead.",
-            args_schema=OpenSearchResultsInput
+            description="ALWAYS use this tool to open URLs from web_search or gnews results. Use keys like ['1', '2'] to specify which results to open. CRITICAL: Always specify tool_name to indicate which tool's results you're opening (e.g., 'web_search' or 'gnews'). Do NOT use open_url for search results - use this tool instead. Format: keys as JSON array string like \"['1', '2', '3']\" with tool_name.",
+            func=self._execute_simple
         )
         
         print("[OpenSearchResults] ✅ Initialized")
@@ -70,6 +69,56 @@ class OpenSearchResultsTool(BaseTool):
             requires_api_key=False,
             tags=["content", "extraction", "search", "articles", "urls", "web"]
         )
+
+    def _execute_simple(self, input_str: str) -> str:
+        """Simple execution method that handles string input."""
+        try:
+            # Parse the input string as JSON
+            try:
+                # Try to parse as a JSON array first (just keys)
+                keys = json.loads(input_str)
+                if isinstance(keys, list):
+                    # Simple list of keys, use latest search results
+                    input_data = OpenSearchResultsInput(
+                        keys=keys,
+                        search_results="",
+                        tool_name="latest"
+                    )
+                    return self._execute(input_data)
+                else:
+                    # Try to parse as a JSON object with keys and optional tool_name
+                    data = keys  # it's actually a dict at this point
+                    input_data = OpenSearchResultsInput(
+                        keys=data.get("keys", []),
+                        search_results=data.get("search_results", ""),
+                        tool_name=data.get("tool_name", "latest")
+                    )
+                    return self._execute(input_data)
+            except json.JSONDecodeError:
+                # Try to handle as simple comma-separated values
+                if "," in input_str:
+                    keys = [k.strip().strip("'\"") for k in input_str.split(",")]
+                    input_data = OpenSearchResultsInput(
+                        keys=keys,
+                        search_results="",
+                        tool_name="latest"
+                    )
+                    return self._execute(input_data)
+                else:
+                    # Single key
+                    input_data = OpenSearchResultsInput(
+                        keys=[input_str.strip().strip("'\"")],
+                        search_results="",
+                        tool_name="latest"
+                    )
+                    return self._execute(input_data)
+                    
+        except Exception as e:
+            return self.postprocess({
+                "status": "error",
+                "message": f"Error parsing input: {str(e)}. Expected format: ['1', '2', '3'] or {{\"keys\": ['1', '2'], \"tool_name\": \"web_search\"}}",
+                "opened_results": []
+            })
 
     def _execute(self, input_data: Union[str, OpenSearchResultsInput]) -> str:
         """Execute opening of search results."""

@@ -17,8 +17,8 @@ class GNewsTool(BaseTool):
     def __init__(self):
         super().__init__()
         self.api_key = os.getenv("GNEWS_API_KEY")
-        self.base_url = "https://gnews.io/api/v4"
-        
+        #self.base_url = "https://gnews.io/api/v4"
+        self.base_url = "https:// .org/v2/"
     @property
     def metadata(self) -> ToolMetadata:
         return ToolMetadata(
@@ -52,10 +52,10 @@ class GNewsTool(BaseTool):
         
         # Determine action
         if input_lower.startswith("headlines") or input_lower.startswith("top"):
-            action = "headlines"
+            action = "top-headlines"
             params_str = input_str[input_str.find(" ") + 1:] if " " in input_str else ""
         else:
-            action = "search"
+            action = "everything"
             params_str = input_str
         
         # Parse parameters
@@ -126,14 +126,14 @@ class GNewsTool(BaseTool):
         params = input_data["params"]
         
         try:
-            if action == "search":
+            if action == "everything":
                 return self._search_news(params)
-            elif action == "headlines":
+            elif action == "top-headlines":
                 return self._get_headlines(params)
             else:
                 return {
                     "status": "error",
-                    "message": f"Unknown action: {action}. Use 'search' or 'headlines'.",
+                    "message": f"Unknown action: {action}. Use 'everything' or 'top-headlines'.",
                     "results": []
                 }
         except Exception as e:
@@ -153,7 +153,7 @@ class GNewsTool(BaseTool):
             }
         
         # Build API URL
-        url = f"{self.base_url}/search"
+        url = f"{self.base_url}/everything"
         api_params = {
             "q": params["query"],
             "apikey": self.api_key

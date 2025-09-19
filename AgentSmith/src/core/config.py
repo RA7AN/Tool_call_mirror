@@ -119,6 +119,13 @@ MODEL_CONFIGS = {
         "llm_type": "together"
     },
 
+    "kimi-k2-instruct": {
+        "vendor": "Moonshot AI",
+        "display_name": "Kimi-K2-Instruct",
+        "model_id": "moonshotai/Kimi-K2-Instruct",
+        "llm_type": "together"
+    },
+
     # Mistral Models
     "mistral_large": {
         "vendor": "Mistral",

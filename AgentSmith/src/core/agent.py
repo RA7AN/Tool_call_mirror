@@ -93,14 +93,14 @@ Tool Usage Pattern for Search and Content Retrieval:
 
 For General Web Search:
 1. Run web_search to get search results.
-2. Then use open_Search_Results to open and read the returned results
+2. Then use open_Search_Results to open and read the returned results from web_search
 3. ALWAYS specify tool_name with keys when calling open_search_results like : {{{{ "keys": ["1", "2"], "tool_name": "web_search" }}}} to open specific web_search results
 4. Never use open_url to open web_search results
 5. Use open_url for URLs provided directly by the user OR URLs found in the content returned by open_search_results
 
 For News Search (ALWAYS include web_search):
 1. Run gnews to get news results 
-2. Then use open_Search_Results to open and read the returned results
+2. Then use open_Search_Results to open and read the returned results from gnews
 3. ALWAYS specify tool_name with keys when calling open_search_results like : {{{{ "keys": ["1", "2"], "tool_name": "gnews" }}}} to open specific news search results
 4. After opening specific gnews results, then run web_search if not already run earlier to get broader context about the news
 5. Never use open_url to open gnews results

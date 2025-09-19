@@ -3194,7 +3194,6 @@ requires-dist = [
     { name = "python-steam-api", specifier = "==2.1.1" },
     { name = "pytz", specifier = "==2025.2" },
     { name = "pyyaml", specifier = "==6.0.2" },
-    { name = "pyyaml", specifier = ">=6.0" },
     { name = "qwen", specifier = "==0.1.1" },
     { name = "referencing", specifier = "==0.36.2" },
     { name = "regex", specifier = "==2024.11.6" },
