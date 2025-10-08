@@ -608,3 +608,4 @@ zetascale==2.8.6
     # via qwen
 zstandard==0.23.0
     # via langsmith
+langchain_mistralai
