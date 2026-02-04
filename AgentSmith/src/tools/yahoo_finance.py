@@ -6,17 +6,15 @@ from datetime import datetime
 import re
 
 from .base import BaseTool, ToolMetadata
-from .registry import register_tool
 
 
-@register_tool
 class YahooFinanceTool(BaseTool):
     """Yahoo Finance tool for stock quotes, forex, and market data."""
-    
+
     def __init__(self):
         super().__init__()
         print("[YahooFinance] ✅ Initialized (no API key required!)")
-    
+
     @property
     def metadata(self) -> ToolMetadata:
         return ToolMetadata(
@@ -26,31 +24,33 @@ class YahooFinanceTool(BaseTool):
             version="1.0.0",
             author="System",
             requires_api_key=False,
-            tags=["finance", "stocks", "forex", "market", "yahoo", "free"]
+            tags=["finance", "stocks", "forex", "market", "yahoo", "free"],
         )
-    
+
     def validate_input(self, input_data: Any) -> bool:
         """Validate input format."""
         if isinstance(input_data, dict):
             if "__arg1" in input_data:
                 input_data = input_data["__arg1"]
         return isinstance(input_data, str) and len(input_data.strip()) > 0
-    
+
     def preprocess(self, input_data: Any) -> Dict[str, Any]:
         """Parse the input."""
         if isinstance(input_data, dict):
             if "__arg1" in input_data:
                 input_data = input_data["__arg1"]
-        
+
         input_str = str(input_data).strip()
         input_lower = input_str.lower()
-        
+
         # Determine action
         action = "quote"  # default
         params = input_str
-        
+
         # Check for specific actions
-        if any(word in input_lower for word in ["forex", "currency", "exchange", "convert"]):
+        if any(
+            word in input_lower for word in ["forex", "currency", "exchange", "convert"]
+        ):
             action = "forex"
         elif any(word in input_lower for word in ["info", "company", "about"]):
             action = "info"
@@ -58,35 +58,32 @@ class YahooFinanceTool(BaseTool):
             action = "history"
         elif any(word in input_lower for word in ["news"]):
             action = "news"
-        
+
         # Extract parameters
-        if ' ' in input_str:
+        if " " in input_str:
             words = input_str.split()
             if words[0].lower() in ["quote", "forex", "info", "history", "news"]:
                 action = words[0].lower()
-                params = ' '.join(words[1:])
-        
-        return {
-            "action": action,
-            "params": params
-        }
-    
+                params = " ".join(words[1:])
+
+        return {"action": action, "params": params}
+
     def run(self, input_data: Any) -> str:
         """Override run to handle LangChain's argument format."""
         if isinstance(input_data, dict):
             if "__arg1" in input_data:
                 input_data = input_data["__arg1"]
         return super().run(input_data)
-    
+
     def _parse_symbol(self, params: str) -> str:
         """Extract stock symbol."""
         # Clean input
         params = params.upper().strip()
-        
+
         # Remove common words
         for word in ["STOCK", "PRICE", "QUOTE", "COMPANY", "$"]:
             params = params.replace(word, " ")
-        
+
         # Common mappings
         symbol_map = {
             "APPLE": "AAPL",
@@ -97,9 +94,9 @@ class YahooFinanceTool(BaseTool):
             "META": "META",
             "FACEBOOK": "META",
             "NVIDIA": "NVDA",
-            "NETFLIX": "NFLX"
+            "NETFLIX": "NFLX",
         }
-        
+
         # Check for direct symbol
         words = params.split()
         for word in words:
@@ -108,18 +105,18 @@ class YahooFinanceTool(BaseTool):
                 if word in symbol_map:
                     return symbol_map[word]
                 return word
-        
+
         # Check mappings
         for company, symbol in symbol_map.items():
             if company in params:
                 return symbol
-        
+
         return params.split()[0] if params.split() else "AAPL"
-    
+
     def _parse_forex_pair(self, params: str) -> tuple:
         """Parse forex pair."""
         params = params.upper()
-        
+
         # Handle different formats
         if "/" in params:
             parts = params.split("/")
@@ -132,63 +129,73 @@ class YahooFinanceTool(BaseTool):
             return parts[0].strip(), parts[1].strip() if len(parts) > 1 else "USD"
         else:
             # Try to find currency codes
-            currencies = re.findall(r'\b[A-Z]{3}\b', params)
+            currencies = re.findall(r"\b[A-Z]{3}\b", params)
             if len(currencies) >= 2:
                 return currencies[0], currencies[1]
             elif len(currencies) == 1:
                 return currencies[0], "USD"
-        
+
         return "USD", "EUR"
-    
+
     def _execute(self, params: Dict[str, Any]) -> Dict[str, Any]:
         """Execute Yahoo Finance query."""
         action = params["action"]
         query_params = params["params"]
-        
+
         print(f"[YahooFinance] Action: {action}, Params: {query_params}")
-        
+
         try:
             if action == "quote":
                 symbol = self._parse_symbol(query_params)
                 ticker = yf.Ticker(symbol)
-                
+
                 # Get current data
                 info = ticker.info
-                
+
                 # Get current price from different sources
-                current_price = info.get('currentPrice') or info.get('regularMarketPrice', 0)
-                previous_close = info.get('previousClose') or info.get('regularMarketPreviousClose', 0)
-                
+                current_price = info.get("currentPrice") or info.get(
+                    "regularMarketPrice", 0
+                )
+                previous_close = info.get("previousClose") or info.get(
+                    "regularMarketPreviousClose", 0
+                )
+
                 if current_price == 0:
                     # Try to get from history
                     hist = ticker.history(period="1d")
                     if not hist.empty:
-                        current_price = hist['Close'].iloc[-1]
-                
+                        current_price = hist["Close"].iloc[-1]
+
                 return {
                     "status": "success",
                     "type": "quote",
                     "data": {
                         "symbol": symbol,
-                        "name": info.get('longName', symbol),
+                        "name": info.get("longName", symbol),
                         "price": current_price,
                         "previous_close": previous_close,
-                        "change": current_price - previous_close if previous_close else 0,
-                        "change_percent": ((current_price - previous_close) / previous_close * 100) if previous_close else 0,
-                        "open": info.get('open', 0),
-                        "high": info.get('dayHigh', 0),
-                        "low": info.get('dayLow', 0),
-                        "volume": info.get('volume', 0),
-                        "market_cap": info.get('marketCap', 0),
-                        "pe_ratio": info.get('trailingPE', 0),
-                        "52_week_high": info.get('fiftyTwoWeekHigh', 0),
-                        "52_week_low": info.get('fiftyTwoWeekLow', 0)
-                    }
+                        "change": current_price - previous_close
+                        if previous_close
+                        else 0,
+                        "change_percent": (
+                            (current_price - previous_close) / previous_close * 100
+                        )
+                        if previous_close
+                        else 0,
+                        "open": info.get("open", 0),
+                        "high": info.get("dayHigh", 0),
+                        "low": info.get("dayLow", 0),
+                        "volume": info.get("volume", 0),
+                        "market_cap": info.get("marketCap", 0),
+                        "pe_ratio": info.get("trailingPE", 0),
+                        "52_week_high": info.get("fiftyTwoWeekHigh", 0),
+                        "52_week_low": info.get("fiftyTwoWeekLow", 0),
+                    },
                 }
-            
+
             elif action == "forex":
                 from_curr, to_curr = self._parse_forex_pair(query_params)
-                
+
                 # Yahoo Finance forex format
                 if from_curr == to_curr:
                     return {
@@ -198,22 +205,22 @@ class YahooFinanceTool(BaseTool):
                             "from": from_curr,
                             "to": to_curr,
                             "rate": 1.0,
-                            "timestamp": datetime.now().isoformat()
-                        }
+                            "timestamp": datetime.now().isoformat(),
+                        },
                     }
-                
+
                 forex_symbol = f"{from_curr}{to_curr}=X"
                 ticker = yf.Ticker(forex_symbol)
-                
+
                 # Get current data
                 hist = ticker.history(period="1d")
                 if not hist.empty:
-                    rate = hist['Close'].iloc[-1]
+                    rate = hist["Close"].iloc[-1]
                 else:
                     # Try info
                     info = ticker.info
-                    rate = info.get('regularMarketPrice', 0)
-                
+                    rate = info.get("regularMarketPrice", 0)
+
                 return {
                     "status": "success",
                     "type": "forex",
@@ -221,96 +228,98 @@ class YahooFinanceTool(BaseTool):
                         "from": from_curr,
                         "to": to_curr,
                         "rate": rate,
-                        "timestamp": datetime.now().isoformat()
-                    }
+                        "timestamp": datetime.now().isoformat(),
+                    },
                 }
-            
+
             elif action == "history":
                 symbol = self._parse_symbol(query_params)
                 ticker = yf.Ticker(symbol)
-                
+
                 # Get last 5 days
                 hist = ticker.history(period="5d")
-                
+
                 if hist.empty:
-                    return {"status": "error", "message": f"No history data for {symbol}"}
-                
+                    return {
+                        "status": "error",
+                        "message": f"No history data for {symbol}",
+                    }
+
                 history_data = []
                 for date, row in hist.iterrows():
-                    history_data.append({
-                        "date": date.strftime("%Y-%m-%d"),
-                        "open": row['Open'],
-                        "high": row['High'],
-                        "low": row['Low'],
-                        "close": row['Close'],
-                        "volume": int(row['Volume'])
-                    })
-                
+                    history_data.append(
+                        {
+                            "date": date.strftime("%Y-%m-%d"),
+                            "open": row["Open"],
+                            "high": row["High"],
+                            "low": row["Low"],
+                            "close": row["Close"],
+                            "volume": int(row["Volume"]),
+                        }
+                    )
+
                 return {
                     "status": "success",
                     "type": "history",
-                    "data": {
-                        "symbol": symbol,
-                        "history": history_data
-                    }
+                    "data": {"symbol": symbol, "history": history_data},
                 }
-            
+
             elif action == "info":
                 symbol = self._parse_symbol(query_params)
                 ticker = yf.Ticker(symbol)
                 info = ticker.info
-                
+
                 return {
                     "status": "success",
                     "type": "info",
                     "data": {
                         "symbol": symbol,
-                        "name": info.get('longName', symbol),
-                        "sector": info.get('sector', 'N/A'),
-                        "industry": info.get('industry', 'N/A'),
-                        "employees": info.get('fullTimeEmployees', 0),
-                        "description": info.get('longBusinessSummary', '')[:300] + "...",
-                        "website": info.get('website', ''),
-                        "country": info.get('country', ''),
-                        "currency": info.get('currency', 'USD')
-                    }
+                        "name": info.get("longName", symbol),
+                        "sector": info.get("sector", "N/A"),
+                        "industry": info.get("industry", "N/A"),
+                        "employees": info.get("fullTimeEmployees", 0),
+                        "description": info.get("longBusinessSummary", "")[:300]
+                        + "...",
+                        "website": info.get("website", ""),
+                        "country": info.get("country", ""),
+                        "currency": info.get("currency", "USD"),
+                    },
                 }
-            
+
             elif action == "news":
                 symbol = self._parse_symbol(query_params)
                 ticker = yf.Ticker(symbol)
-                
+
                 news = ticker.news
                 news_items = []
-                
+
                 for item in news[:5]:  # Get top 5
-                    news_items.append({
-                        "title": item.get('title', ''),
-                        "publisher": item.get('publisher', ''),
-                        "link": item.get('link', ''),
-                        "timestamp": datetime.fromtimestamp(item.get('providerPublishTime', 0)).strftime("%Y-%m-%d %H:%M")
-                    })
-                
+                    news_items.append(
+                        {
+                            "title": item.get("title", ""),
+                            "publisher": item.get("publisher", ""),
+                            "link": item.get("link", ""),
+                            "timestamp": datetime.fromtimestamp(
+                                item.get("providerPublishTime", 0)
+                            ).strftime("%Y-%m-%d %H:%M"),
+                        }
+                    )
+
                 return {
                     "status": "success",
                     "type": "news",
-                    "data": {
-                        "symbol": symbol,
-                        "news": news_items
-                    }
+                    "data": {"symbol": symbol, "news": news_items},
                 }
-            
+
             else:
                 # Default to quote
                 return self._execute({"action": "quote", "params": query_params})
-                
+
         except Exception as e:
-            return {
-                "status": "error",
-                "message": f"Error: {str(e)}"
-            }
-    
+            return {"status": "error", "message": f"Error: {str(e)}"}
+
     def postprocess(self, result: Dict[str, Any]) -> str:
         """Return raw JSON data for the LLM to format as needed."""
         import json
+
         return json.dumps(result, indent=2)

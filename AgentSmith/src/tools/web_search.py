@@ -2,10 +2,10 @@ import os
 import re
 from typing import Any, List, Dict
 from .base import BaseTool, ToolMetadata
-from .registry import register_tool
+
 from langchain_community.tools import BraveSearch, DuckDuckGoSearchRun
 
-@register_tool
+
 class SearchBraveTool(BaseTool):
     """Web search tool using Brave Search API, with DuckDuckGo fallback."""
 
@@ -27,7 +27,16 @@ class SearchBraveTool(BaseTool):
             author="System",
             requires_api_key=True,
             api_key_env_var="BRAVE_SEARCH_API_KEY",
-            tags=["search", "web", "internet", "news", "information", "brave", "duckduckgo", "fallback"]
+            tags=[
+                "search",
+                "web",
+                "internet",
+                "news",
+                "information",
+                "brave",
+                "duckduckgo",
+                "fallback",
+            ],
         )
 
     def validate_input(self, input_data: Any) -> bool:
@@ -40,8 +49,8 @@ class SearchBraveTool(BaseTool):
 
     def preprocess(self, input_data: Any) -> str:
         query = str(input_data).strip()
-        query = re.sub(r'[<>"\'\x00-\x1f\x7f-\x9f]', ' ', query)
-        query = ' '.join(query.split())
+        query = re.sub(r'[<>"\'\x00-\x1f\x7f-\x9f]', " ", query)
+        query = " ".join(query.split())
         if len(query) > 200:
             query = query[:200]
         return query
@@ -59,19 +68,23 @@ class SearchBraveTool(BaseTool):
                         "status": "success",
                         "query": query,
                         "message": "Brave Search completed successfully",
-                        "results": results
+                        "results": results,
                     }
                 else:
                     return {
                         "status": "error",
                         "query": query,
                         "message": "No Brave search results found.",
-                        "results": []
+                        "results": [],
                     }
             except Exception as e:
                 error_msg = str(e)
-                error_type = "rate_limit" if "rate limit" in error_msg.lower() else "brave_error"
-                message = f"Brave Search error: {error_msg}. Falling back to DuckDuckGo."
+                error_type = (
+                    "rate_limit" if "rate limit" in error_msg.lower() else "brave_error"
+                )
+                message = (
+                    f"Brave Search error: {error_msg}. Falling back to DuckDuckGo."
+                )
                 # Fallback to DuckDuckGo
                 ddg_result = self._search_duckduckgo(query)
                 ddg_result["fallback"] = "duckduckgo"
@@ -86,26 +99,30 @@ class SearchBraveTool(BaseTool):
         # If result is a string, try to parse as list of URLs or wrap as description
         if isinstance(result, str):
             # Try to split into lines/urls
-            lines = [line.strip() for line in result.split('\n') if line.strip()]
-            return [
-                {"title": line, "url": line, "description": line}
-                for line in lines
-            ] if lines else []
+            lines = [line.strip() for line in result.split("\n") if line.strip()]
+            return (
+                [{"title": line, "url": line, "description": line} for line in lines]
+                if lines
+                else []
+            )
         # If result is a list of dicts with title/url/description, return as is
         if isinstance(result, list) and all(isinstance(item, dict) for item in result):
             # Try to extract title/url/description from each dict
             normalized = []
             for item in result:
-                title = item.get("title") or item.get("name") or item.get("url") or "Result"
+                title = (
+                    item.get("title") or item.get("name") or item.get("url") or "Result"
+                )
                 url = item.get("url") or ""
                 description = item.get("description") or item.get("snippet") or ""
-                normalized.append({"title": title, "url": url, "description": description})
+                normalized.append(
+                    {"title": title, "url": url, "description": description}
+                )
             return normalized
         # If result is a list of strings (urls)
         if isinstance(result, list) and all(isinstance(item, str) for item in result):
             return [
-                {"title": item, "url": item, "description": item}
-                for item in result
+                {"title": item, "url": item, "description": item} for item in result
             ]
         # Otherwise, return empty
         return []
@@ -119,13 +136,13 @@ class SearchBraveTool(BaseTool):
                     "status": "error",
                     "query": query,
                     "message": "No DuckDuckGo search results found.",
-                    "results": []
+                    "results": [],
                 }
             return {
                 "status": "success",
                 "query": query,
                 "message": "DuckDuckGo Search completed successfully",
-                "results": results
+                "results": results,
             }
         except Exception as e:
             error_msg = str(e)
@@ -134,12 +151,13 @@ class SearchBraveTool(BaseTool):
                 "query": query,
                 "error_type": "duckduckgo_error",
                 "message": f"DuckDuckGo Search error: {error_msg}",
-                "results": []
+                "results": [],
             }
 
     def postprocess(self, result: Any) -> str:
         import json
-        return json.dumps(result, indent=2, default=str, ensure_ascii=False) 
+
+        return json.dumps(result, indent=2, default=str, ensure_ascii=False)
 
 
 #
@@ -156,11 +174,11 @@ class SearchBraveTool(BaseTool):
 # @register_tool
 # class SearchTool(BaseTool):
 #     """Web search tool using DuckDuckGo."""
-    
+
 #     def __init__(self):
 #         super().__init__()
 #         self._search = DuckDuckGoSearchRun()
-    
+
 #     @property
 #     def metadata(self) -> ToolMetadata:
 #         return ToolMetadata(
@@ -171,46 +189,46 @@ class SearchBraveTool(BaseTool):
 #             author="System",
 #             tags=["search", "web", "internet", "news", "information"]
 #         )
-    
+
 #     def validate_input(self, input_data: Any) -> bool:
 #         """Validate search query."""
 #         if not isinstance(input_data, str):
 #             return False
-        
+
 #         query = input_data.strip()
 #         if len(query) == 0:
 #             return False
-            
+
 #         # Limit query length to prevent issues
 #         if len(query) > 500:
 #             return False
-            
+
 #         return True
-    
+
 #     def preprocess(self, input_data: Any) -> str:
 #         """Clean and sanitize the search query."""
 #         query = str(input_data).strip()
-        
+
 #         # Remove potentially problematic characters
 #         query = re.sub(r'[<>"\'\x00-\x1f\x7f-\x9f]', ' ', query)
-        
+
 #         # Normalize whitespace
 #         query = ' '.join(query.split())
-        
+
 #         # Limit length
 #         if len(query) > 200:
 #             query = query[:200]
-            
+
 #         return query
-    
+
 #     def _execute(self, input_data: Any) -> dict:
 #         """Execute the search with additional safety measures."""
 #         query = str(input_data)
-        
+
 #         try:
 #             # Simple approach with just basic error handling
 #             result = self._search.run(query)
-            
+
 #             # Check if result is valid
 #             if result is None:
 #                 return {
@@ -219,7 +237,7 @@ class SearchBraveTool(BaseTool):
 #                     "message": "No search results found.",
 #                     "results": []
 #                 }
-                
+
 #             # Return structured JSON response
 #             return {
 #                 "status": "success",
@@ -227,10 +245,10 @@ class SearchBraveTool(BaseTool):
 #                 "message": "Search completed successfully",
 #                 "results": result
 #             }
-            
+
 #         except Exception as e:
 #             error_msg = str(e)
-            
+
 #             # Handle specific error types
 #             if "timeout" in error_msg.lower():
 #                 error_type = "timeout"
@@ -252,7 +270,7 @@ class SearchBraveTool(BaseTool):
 #                 # Truncate error message to prevent crashes from very long errors
 #                 safe_error = error_msg[:300] + "..." if len(error_msg) > 300 else error_msg
 #                 message = f"Search error for query '{query}': {safe_error}"
-            
+
 #             return {
 #                 "status": "error",
 #                 "query": query,
@@ -260,11 +278,11 @@ class SearchBraveTool(BaseTool):
 #                 "message": message,
 #                 "results": []
 #             }
-    
+
 #     def postprocess(self, result: Any) -> str:
 #         """Return JSON formatted data consistently."""
 #         import json
-        
+
 #         # Convert the structured result to JSON
 #         return json.dumps(result, indent=2, default=str, ensure_ascii=False)
 #
